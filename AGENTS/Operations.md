@@ -14,6 +14,8 @@ Read this before changing background work, scheduling, error capture, retention,
 - `catalogue.change-check` is cheap durable work that reads an optional source-owned token and may enqueue the ordinary catalogue-refresh job. It performs no ingestion and never mutates catalogue readiness or its successful baseline. Provider-request failures are job failures with warning logs; cancellation propagates.
 - After interrupted-job recovery and the first scheduled-job check, startup readiness runs once in the background scheduler. When LMS is configured, it requests a catalogue refresh whenever the catalogue is not successful. Otherwise, it requests an inspectably correlated index rebuild when the successful catalogue has no matching compatible artifact. These checks are independent of recurring schedules. A failed readiness check is retried by the scheduler loop and must not stop ordinary job processing.
 
+- Enqueue `provider.discovery` at application startup and on an explicit System overview refresh. Concurrent requests reuse pending or running work. Each probe publishes its own result in process memory. A failed or inconclusive check writes a warning with the provider and reason to the discovery job log. The job has no recurring schedule.
+
 ## Scheduling
 
 - Each `IScheduledJobDefinition` supplies its effective configuration and one or more deterministic occurrences. Editable catalogue definitions resolve durable operator configuration ahead of deployment defaults while retention definitions remain read-only. Scheduled correlation IDs must identify a unique occurrence; ad-hoc run-now correlations must also be unique per emitted job.

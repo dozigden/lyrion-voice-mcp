@@ -5,7 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LyrionVoiceMcp.Services.Providers.Qobuz;
 
-internal sealed class QobuzBrowseSource(IQobuzClient client, IBrowseReferenceCodec references, IQobuzSearchClient? search = null) : IProviderBrowseSource
+internal sealed class QobuzBrowseSource(IQobuzClient client, IBrowseReferenceCodec references, OnlineProviderSnapshot providers, IQobuzSearchClient? search = null) : IProviderBrowseSource
 {
     public string ProviderId => "qobuz";
     private abstract record Location() : ProviderBrowseTarget("qobuz");
@@ -16,19 +16,10 @@ internal sealed class QobuzBrowseSource(IQobuzClient client, IBrowseReferenceCod
     private sealed record Entry(string Title, BrowseItemKind Kind, ProviderBrowseTarget? Location = null,
         ProviderMediaTarget? Track = null, string? Artist = null, string? Album = null, MediaIdentity? Identity = null);
 
-    public async Task<IReadOnlyList<BrowseItemResult>> GetRootsAsync(CancellationToken cancellationToken)
-    {
-        try
-        {
-            if (await client.GetConfigurationStatusAsync(cancellationToken) == QobuzConfigurationStatus.Configured)
-                return [Item(new Entry("Streaming", BrowseItemKind.Category, new Streaming()), null)];
-        }
-        catch (LmsRequestException)
-        {
-            // Failure of this optional provider must leave the local browse roots usable.
-        }
-        return [];
-    }
+    public Task<IReadOnlyList<BrowseItemResult>> GetRootsAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<BrowseItemResult>>(providers.Find(ProviderId)?.Status == ProviderConfigurationStatus.Configured
+            ? [Item(new Entry("Streaming", BrowseItemKind.Category, new Streaming()), null)]
+            : []);
 
     public async Task<BrowseOutcome> BrowseAsync(ProviderBrowseTarget target, string? correlationId,
         CancellationToken cancellationToken)
@@ -102,13 +93,14 @@ internal sealed class QobuzBrowseSource(IQobuzClient client, IBrowseReferenceCod
     }
 }
 
-internal sealed class QobuzPlaybackSource(IQobuzClient client, IQobuzSearchClient search) : IProviderPlaybackSource
+internal sealed class QobuzPlaybackSource(IQobuzClient client, IQobuzSearchClient search, OnlineProviderSnapshot providers) : IProviderPlaybackSource
 {
     public string ProviderId => "qobuz";
 
     public async Task<int> GetPlayableItemCountAsync(ProviderMediaTarget target, CancellationToken cancellationToken) =>
         target switch
         {
+            QobuzAudioTarget when providers.Find(ProviderId)?.Status != ProviderConfigurationStatus.Configured => 0,
             QobuzTrackTarget track => (await client.ReadTracksAsync(track.Album, cancellationToken)).Any(item => item.Id == track.TrackId) ? 1 : 0,
             _ => await search.GetPlayableCountAsync(target, cancellationToken)
         };

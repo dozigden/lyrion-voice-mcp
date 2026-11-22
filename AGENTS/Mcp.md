@@ -26,6 +26,7 @@ The first three-tool delivery slice was not a permanent limit. Add cohesive user
 ## Tool behaviour
 
 - Keep tool handlers thin and use application services.
+- Edit the public MCP agent wording in `LyrionVoiceMcp.Contracts/McpPrompts.cs`. Group tool titles, descriptions, input and output field help, and result guidance by tool. Write long prompts as multiline raw strings, with paragraph breaks between topics. `ForAgent` folds the source lines when serving them. Format dynamic provider guidance there using the names supplied by discovery.
 - Advertise concise server instructions during MCP initialisation for relationships that span tools: player discovery, search versus browse, opaque-reference routing, play versus queue-management semantics, and genuine ambiguity. Do not duplicate complete tool descriptions there.
 - Treat the registered tool schemas and public records in Contracts as the authoritative MCP contract. Keep this guidance aligned with non-obvious cross-tool behaviour, but do not maintain a duplicate prose specification of every field.
 - Return structured, agent-friendly results and opaque result references.
@@ -74,6 +75,8 @@ The first three-tool delivery slice was not a permanent limit. Add cohesive user
 - The available BBC subscription and station roots list their indexed entries alphabetically. A station result browses the plugin-provided schedules and programme menus without inventing hierarchy or exposing account mutations, and plays its live audio through the existing playback flow. Provider browse selects an available connected player internally without changing it. Missing player/provider/media state produces a useful tool error.
 - Shared opaque registry lifetime, capacity, correlation and metadata capture apply to provider references. Provider-owned typed targets are never encoded into public handles.
 - `exactArtistMatch` resolves only the local-library interpretation; callers must consider programme and station candidates before deciding whether the request is ambiguous. General BBC search and account mutations remain outside the tool surface.
+
+On each `tools/list`, advertise explicit search providers marked configured in the process-local discovery snapshot. Before a positive check, advertise only known configured choices and keep local search available. The `provider` enum and parameter help describe those choices. Keep static instructions provider-neutral so disconnected configurations remain usable. Use the same snapshot for search eligibility and Qobuz browse roots. Report errors from the requested operation and name the source in successful result guidance, including an empty result.
 
 ## Qobuz
 

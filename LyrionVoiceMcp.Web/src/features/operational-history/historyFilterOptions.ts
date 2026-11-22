@@ -2,6 +2,7 @@
 export const jobTypes = [
   'catalogue.change-check',
   'catalogue.refresh',
+  'provider.discovery',
   'search-index.rebuild',
   'error-log.purge',
   'job-history.purge',

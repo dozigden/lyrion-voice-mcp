@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Contracts;
@@ -14,18 +13,18 @@ public sealed class QueueManagementTools(
 {
     [McpServerTool(
         Name = "manage_queue",
-        Title = "Manage a Lyrion player's queue",
+        Title = McpPrompts.ManageQueue.Title,
         ReadOnly = false,
         Destructive = true,
         Idempotent = false,
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ManageQueueResponse))]
-    [Description("Clear a player's queue, or add the usable subset of a playRef batch and report skipped items. Do not append items immediately before passing the same items to play, because play replaces the queue.")]
+    [McpPrompt(McpPrompts.ManageQueue.Description)]
     public async Task<CallToolResult> ManageAsync(
-        [Description("A raw LMS player ID or exact unique player name returned by get_player_status.")] string player,
-        [Description("Clear, append, or insert items to play next.")] ManageQueueAction action,
-        [Description("Opaque playRef values returned by search or browse; required for append and insert_next.")] IReadOnlyList<string>? items = null,
+        [McpPrompt(McpPrompts.Player)] string player,
+        [McpPrompt(McpPrompts.ManageQueue.Action)] ManageQueueAction action,
+        [McpPrompt(McpPrompts.ManageQueue.Items)] IReadOnlyList<string>? items = null,
         CancellationToken cancellationToken = default)
     {
         var command = MapAction(action);

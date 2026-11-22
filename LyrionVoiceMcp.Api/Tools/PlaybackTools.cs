@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Contracts;
@@ -13,17 +12,17 @@ public sealed class PlaybackTools(IPlaybackService playbackService)
 {
     [McpServerTool(
         Name = "play",
-        Title = "Play media on a Lyrion player",
+        Title = McpPrompts.Play.Title,
         ReadOnly = false,
         Destructive = true,
         Idempotent = false,
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(PlayResponse))]
-    [Description("Replace a Lyrion player's queue with usable playRef values, report skipped items, and start playback. Call play directly instead of first appending the same items with manage_queue.")]
+    [McpPrompt(McpPrompts.Play.Description)]
     public async Task<CallToolResult> PlayAsync(
-        [Description("A raw LMS player ID or exact unique player name returned by get_player_status.")] string player,
-        [Description("One or more opaque playRef values returned by search or browse, in playback order.")] IReadOnlyList<string> items,
+        [McpPrompt(McpPrompts.Player)] string player,
+        [McpPrompt(McpPrompts.Play.Items)] IReadOnlyList<string> items,
         CancellationToken cancellationToken = default)
     {
         try

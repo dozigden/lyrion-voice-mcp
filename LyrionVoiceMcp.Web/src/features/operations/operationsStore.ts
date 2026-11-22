@@ -4,6 +4,7 @@ import { remoteResource } from '../../shared/state/remoteResource';
 import * as api from './operationsApi';
 export const useOperationsStore = defineStore('operations', () => {
   const runtime = remoteResource<{ version: api.VersionResponse; lms: api.LmsConnectionResponse }>();
+  const providers = remoteResource<Awaited<ReturnType<typeof api.getProviders>>>();
   const catalogue = remoteResource<api.CatalogueStatusResponse>();
   const index = remoteResource<api.SearchIndexStatusResponse>();
   const catalogueMutation = remoteResource<api.CatalogueStatusResponse>();
@@ -19,6 +20,12 @@ export const useOperationsStore = defineStore('operations', () => {
       const [version, lms] = await Promise.all([api.getVersion(requestSignal), api.getLmsConnection(requestSignal)]);
       return { version, lms };
     }, false, signal);
+  }
+  async function loadProviders(signal?: AbortSignal) {
+    await providers.load(api.getProviders, true, signal);
+  }
+  async function refreshProviders(signal?: AbortSignal) {
+    await providers.load(api.refreshProviders, true, signal);
   }
   async function loadCatalogue(signal?: AbortSignal) {
     if (catalogueMutation.loading.value) return;
@@ -42,7 +49,9 @@ export const useOperationsStore = defineStore('operations', () => {
     const result = await indexMutation.load(api.rebuildSearchIndex, false, signal);
     if (result) { index.data.value = result; index.error.value = null; }
   }
-  return { version, lmsConnection, loading: runtime.loading, errorMessage: runtime.error,
+  return { version, lmsConnection, providers: computed(() => providers.data.value?.providers), providersLoading: providers.loading,
+    providersRefreshing: computed(() => providers.data.value?.refreshing ?? false),
+    providersError: providers.error, loadProviders, refreshProviders, loading: runtime.loading, errorMessage: runtime.error,
     catalogue: catalogue.data, catalogueLoading: catalogue.loading, catalogueRebuildPending: catalogueMutation.loading, catalogueErrorMessage,
     searchIndex: index.data, searchIndexesLoading: index.loading, searchIndexRebuildPending: indexMutation.loading, searchIndexesErrorMessage,
     catalogueRebuilding, searchIndexesRebuilding, load, loadCatalogue, loadSearchIndexes, rebuild, rebuildIndex };

@@ -8,9 +8,25 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LyrionVoiceMcp.Lms.Providers.BbcSounds;
 
-internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJsonRpcClient rpc) : IBbcSoundsClient
+internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJsonRpcClient rpc) : IBbcSoundsClient, IOnlineProvider
 {
     private readonly LmsProviderQueue queue = new(rpc, "BBC Sounds", AudioIdentity);
+
+    public string ProviderId => BbcSoundsProvider.Id;
+    public string DisplayName => "BBC Sounds";
+
+    public async Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken)
+    {
+        if (!await menus.IsInstalledAsync(cancellationToken)) return ProviderConfigurationStatus.NotInstalled;
+        var player = await menus.SelectPlayerAsync(cancellationToken);
+        var root = await menus.ReadMenuAsync(player, null, cancellationToken);
+        if (root.Any(item => BbcSoundsMenuClient.FavouriteUrl(item) == "soundslist://_MYSOUNDS"))
+            return ProviderConfigurationStatus.Configured;
+        if (root.Count == 1 && BbcSoundsMenuClient.Title(root[0]).StartsWith(
+                "Not Signed In or Sign In expired.", StringComparison.OrdinalIgnoreCase))
+            return ProviderConfigurationStatus.NotConfigured;
+        return ProviderConfigurationStatus.Unknown;
+    }
 
     private static JsonElement FindUnique(IReadOnlyList<JsonElement> items, Func<JsonElement, bool> predicate)
     {
@@ -370,6 +386,7 @@ internal static class BbcSoundsLmsRegistration
     {
         services.AddTransient<BbcSoundsMenuClient>();
         services.AddTransient<IBbcSoundsClient, BbcSoundsClient>();
+        services.AddTransient<IOnlineProvider, BbcSoundsClient>();
         return services;
     }
 }

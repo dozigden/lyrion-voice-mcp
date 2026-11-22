@@ -1,3 +1,4 @@
+using LyrionVoiceMcp.Abstractions.Providers;
 using System.Text.Json;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Abstractions.Providers.Qobuz;
@@ -12,11 +13,11 @@ internal sealed partial class QobuzClient(LmsJsonRpcClient rpc) : IQobuzClient, 
     private readonly LmsPluginDiscovery discovery = new(rpc,
         () => new LmsRequestException("LMS returned an incomplete or invalid Qobuz discovery response."));
 
-    public async Task<QobuzConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken)
+    public async Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken)
     {
         if (!await discovery.IsInstalledAsync(PluginCommand, cancellationToken))
         {
-            return QobuzConfigurationStatus.NotInstalled;
+            return ProviderConfigurationStatus.NotInstalled;
         }
 
         var player = await discovery.FindConnectedPlayerAsync(cancellationToken)
@@ -36,13 +37,13 @@ internal sealed partial class QobuzClient(LmsJsonRpcClient rpc) : IQobuzClient, 
             && items.GetArrayLength() == 1 && items[0].ValueKind == JsonValueKind.Object
             && !items[0].EnumerateObject().Any())
         {
-            return QobuzConfigurationStatus.NotConfigured;
+            return ProviderConfigurationStatus.NotConfigured;
         }
 
         if (count is int total && total > 0 && !hasTextArea && items.GetArrayLength() == Math.Min(total, PageSize)
             && items.EnumerateArray().All(item => HasText(item, "text")))
         {
-            return QobuzConfigurationStatus.Configured;
+            return ProviderConfigurationStatus.Configured;
         }
 
         throw InvalidMenu();

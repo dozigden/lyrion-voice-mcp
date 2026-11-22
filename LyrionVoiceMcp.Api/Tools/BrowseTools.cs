@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Contracts;
@@ -13,21 +12,18 @@ namespace LyrionVoiceMcp.Api.Tools;
 [McpServerToolType]
 public sealed class BrowseTools(IBrowseService browseService)
 {
-    private const string ReferenceGuidance =
-        "Pass a browseRef to the browse tool to open that location in the library tree. Browse results can contain further browseRefs; pass those back to browse to continue navigating. Provider episode and station menus preserve provider order and hierarchy; the first episode is not necessarily the latest or unplayed. A BBC Sounds station item can provide both browseRef for schedules and programmes and playRef for live playback.";
-
     [McpServerTool(
         Name = "browse",
-        Title = "Browse the Lyrion music library",
+        Title = McpPrompts.Browse.Title,
         ReadOnly = true,
         Destructive = false,
         Idempotent = true,
         OpenWorld = true,
         UseStructuredContent = true,
         OutputSchemaType = typeof(BrowseResponse))]
-    [Description("Browse the configured Lyrion Music Server's library and available media providers, including Streaming for new releases. Omit browseRef to list its roots, including Ratings, or pass a browseRef returned by search or browse to descend.")]
+    [McpPrompt(McpPrompts.Browse.Description)]
     public async Task<CallToolResult> BrowseAsync(
-        [Description("An opaque browseRef returned by search or browse. Omit it to list the browse roots; pass returned browseRefs back to browse to continue through the tree.")] string? browseRef = null,
+        [McpPrompt(McpPrompts.Browse.BrowseRef)] string? browseRef = null,
         CancellationToken cancellationToken = default)
     {
         try
@@ -36,7 +32,7 @@ public sealed class BrowseTools(IBrowseService browseService)
             return outcome switch
             {
                 BrowseSucceeded succeeded => SuccessResult(new BrowseResponse(
-                    ReferenceGuidance,
+                    McpPrompts.ForAgent(McpPrompts.Browse.ResultGuidance),
                     succeeded.Items.Select(MapItem).ToArray(),
                     succeeded.Continuation)),
                 BrowseRejected rejected => ErrorResult(rejected.Message),

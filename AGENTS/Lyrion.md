@@ -60,6 +60,8 @@ Read this before changing LMS configuration, JSON-RPC transport, response parsin
 - Episode, live-station and rewind playback uses individual plugin-issued audio locators with native `playlist play`, `add` and `insert`. Confirm the new occurrence and expected queue size after mutation; an existing copy alone cannot confirm an addition. Do not retry an uncertain mutation. Shared services retain power, batching and queue-capacity policy.
 - LMS may reshuffle appended episodes. Require an increased episode-occurrence count and expected queue size with unchanged shuffle mode; enforce the requested position for unshuffled appends and all insertions, but do not require a shuffled append to appear last.
 
+The BBC Sounds configuration probe reads plugin discovery and the root menu. The My Sounds locator confirms configuration, the explicit expired/sign-in prompt indicates setup is needed, and an unfamiliar menu yields unknown status.
+
 ## Qobuz adapter
 
 - `IQobuzClient` checks configuration through LMS JSON-RPC. Discover `qobuz` through Apps and Radio and use a connected player selected deterministically by ID to read the root menu.

@@ -1,4 +1,4 @@
-import { array, date, nullable, number, object, oneOf, string } from '../../shared/api/decoder';
+import { array, boolean, date, nullable, number, object, oneOf, string } from '../../shared/api/decoder';
 import { request } from '../../shared/api/http';
 
 export interface VersionResponse {
@@ -82,6 +82,15 @@ export interface SearchIndexStatusResponse {
 const ns = nullable(string), nd = nullable(date), nn = nullable(number);
 const version = object({ version: string, channel: string, build: string, commit: string });
 const lms = object({ status: oneOf('not_configured', 'online', 'unavailable'), serverId: ns, baseUrl: ns, serverVersion: ns, message: string });
+const onlineProvider = object({
+  id: string, displayName: string, status: oneOf('configured', 'needs_setup', 'not_installed', 'unknown')
+});
+export type OnlineProvider = ReturnType<typeof onlineProvider>;
+const providerInventory = object({ providers: array(onlineProvider), refreshing: boolean });
+export const getProviders = (signal?: AbortSignal) =>
+  request('/api/providers/refresh', providerInventory, { signal });
+export const refreshProviders = (signal?: AbortSignal) =>
+  request('/api/providers/refresh', providerInventory, { method: 'POST', signal });
 const catalogue = object({
   summary: nullable(object({ sourceId: string, provider: string, sourceRevision: ns, sourceVersion: ns,
     capturedAt: date, sourceLastScanAt: nd, refreshedAt: date, artistCount: number, albumCount: number,

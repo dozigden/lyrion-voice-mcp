@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Contracts;
@@ -13,17 +12,17 @@ public sealed class PlayerControlTools(IPlayerControlService playerControlServic
 {
     [McpServerTool(
         Name = "control_player",
-        Title = "Control a Lyrion player",
+        Title = McpPrompts.ControlPlayer.Title,
         ReadOnly = false,
         Destructive = false,
         Idempotent = false,
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(ControlPlayerResponse))]
-    [Description("Control playback or power state on an explicitly selected Lyrion player.")]
+    [McpPrompt(McpPrompts.ControlPlayer.Description)]
     public async Task<CallToolResult> ControlAsync(
-        [Description("A raw LMS player ID or exact unique player name returned by get_player_status.")] string player,
-        [Description("The playback or power action to perform.")] PlayerControlAction action,
+        [McpPrompt(McpPrompts.Player)] string player,
+        [McpPrompt(McpPrompts.ControlPlayer.Action)] PlayerControlAction action,
         CancellationToken cancellationToken = default)
     {
         var command = MapAction(action);

@@ -1,6 +1,7 @@
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Abstractions.Providers;
 using LyrionVoiceMcp.Abstractions.Providers.Qobuz;
+using LyrionVoiceMcp.Services.Providers;
 using LyrionVoiceMcp.Services.Providers.Qobuz;
 
 namespace LyrionVoiceMcp.Services.Tests.Providers;
@@ -8,12 +9,14 @@ namespace LyrionVoiceMcp.Services.Tests.Providers;
 public sealed class QobuzBrowseSourceTests
 {
     [Theory]
-    [InlineData(QobuzConfigurationStatus.NotInstalled)]
-    [InlineData(QobuzConfigurationStatus.NotConfigured)]
+    [InlineData(ProviderConfigurationStatus.NotInstalled)]
+    [InlineData(ProviderConfigurationStatus.NotConfigured)]
     [InlineData(null)]
-    public async Task UnavailableStreamingShouldContributeNoRoots(QobuzConfigurationStatus? status)
+    public async Task UnavailableStreamingShouldContributeNoRoots(ProviderConfigurationStatus? status)
     {
-        var source = new QobuzBrowseSource(new Client(status), new ReferenceCodecTestContext().Browse);
+        var snapshot = new OnlineProviderSnapshot();
+        if (status.HasValue) snapshot.Publish(new("qobuz", "Qobuz", status.Value));
+        var source = new QobuzBrowseSource(new Client(), new ReferenceCodecTestContext().Browse, snapshot);
         Assert.Empty(await source.GetRootsAsync(TestContext.Current.CancellationToken));
     }
 
@@ -21,7 +24,9 @@ public sealed class QobuzBrowseSourceTests
     public async Task AlbumContinuationPreservesOrderAndIssuesPlayableTrackReferences()
     {
         var refs = new ReferenceCodecTestContext();
-        var source = new QobuzBrowseSource(new Client(QobuzConfigurationStatus.Configured), refs.Browse);
+        var snapshot = new OnlineProviderSnapshot();
+        snapshot.Publish(new("qobuz", "Qobuz", ProviderConfigurationStatus.Configured));
+        var source = new QobuzBrowseSource(new Client(), refs.Browse, snapshot);
         var token = TestContext.Current.CancellationToken;
         async Task<BrowseSucceeded> Open(string handle) => Assert.IsType<BrowseSucceeded>(
             await source.BrowseAsync(refs.Browse.TryDecode(handle)!.ProviderTarget!, null, token));
@@ -43,10 +48,10 @@ public sealed class QobuzBrowseSourceTests
         Assert.Equal(lastAlbum.Title, resolved.Album.Title);
     }
 
-    private sealed class Client(QobuzConfigurationStatus? status) : IQobuzClient
+    private sealed class Client : IQobuzClient
     {
-        public Task<QobuzConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken) =>
-            Task.FromResult(status ?? throw new LmsRequestException("Offline."));
+        public Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken) =>
+            throw new InvalidOperationException("Browse must use the discovery snapshot.");
 
         public Task<IReadOnlyList<QobuzAlbum>> ReadReleasesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<QobuzAlbum>>(Enumerable.Range(1, 51)

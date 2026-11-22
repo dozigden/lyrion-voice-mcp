@@ -1,3 +1,4 @@
+using LyrionVoiceMcp.Abstractions.Providers;
 using System.Net;
 using System.Text;
 using System.Text.Json;
@@ -18,16 +19,16 @@ public sealed class QobuzClientTests
 
         var status = await client.GetConfigurationStatusAsync(TestContext.Current.CancellationToken);
 
-        Assert.Equal(QobuzConfigurationStatus.NotInstalled, status);
+        Assert.Equal(ProviderConfigurationStatus.NotInstalled, status);
         Assert.Equal(new[] { "apps", "radios" }, handler.Commands);
     }
 
     [Theory]
     [InlineData("""{"count":0,"item_loop":[{}],"window":{"windowStyle":"text_list","textarea":"Configurez votre compte Qobuz."}}""",
-        QobuzConfigurationStatus.NotConfigured)]
+        ProviderConfigurationStatus.NotConfigured)]
     [InlineData("""{"count":"2","item_loop":[{"text":"Search"},{"text":"Favourites"}]}""",
-        QobuzConfigurationStatus.Configured)]
-    public async Task RootMenuShouldDetermineConfigurationStatus(string menu, QobuzConfigurationStatus expected)
+        ProviderConfigurationStatus.Configured)]
+    public async Task RootMenuShouldDetermineConfigurationStatus(string menu, ProviderConfigurationStatus expected)
     {
         using var handler = new StubLms { Menu = menu };
         using var services = CreateServices(handler);

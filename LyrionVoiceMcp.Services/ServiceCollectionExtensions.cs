@@ -53,6 +53,10 @@ public static class ServiceCollectionExtensions
         services.AddTransient<SearchObservationRecorder>();
         services.AddTransient<SearchCandidateSelector>();
         services.AddTransient<ISearchObservationStore, EfSearchObservationStore>();
+        services.AddSingleton<Providers.OnlineProviderSnapshot>();
+        services.AddTransient<Providers.OnlineProviderDirectory>();
+        services.AddTransient<Providers.ProviderDiscovery>();
+        services.AddTransient<IJobHandler, Providers.ProviderDiscoveryJobHandler>();
         services.AddTransient<ISearchService, SearchService>();
         services.AddTransient<ISearchObservationReviewService, SearchObservationReviewService>();
         services.AddSingleton<ReferenceHandleRegistry>();

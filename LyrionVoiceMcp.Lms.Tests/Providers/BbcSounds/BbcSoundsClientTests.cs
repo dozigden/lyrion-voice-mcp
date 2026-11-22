@@ -19,6 +19,19 @@ public sealed class BbcSoundsClientTests
         Assert.Equal(new[] { "apps", "radios" }, fixture.Commands.Select(x => x[0]));
     }
 
+    [Theory]
+    [InlineData(false, null, ProviderConfigurationStatus.NotInstalled)]
+    [InlineData(true, null, ProviderConfigurationStatus.Configured)]
+    [InlineData(true, "Not Signed In or Sign In expired.  Please sign in to your BBC Account in your LMS Server Settings", ProviderConfigurationStatus.NotConfigured)]
+    [InlineData(true, "Service unavailable", ProviderConfigurationStatus.Unknown)]
+    public async Task ConfigurationCheckUsesOnlyDiscoveryAndRootMenu(bool installed, string? rootMessage,
+        ProviderConfigurationStatus expected)
+    {
+        using var fixture = new Fixture { Installed = installed, RootMessage = rootMessage };
+        Assert.Equal(expected, await fixture.Client.GetConfigurationStatusAsync(TestContext.Current.CancellationToken));
+        Assert.DoesNotContain(fixture.Commands, command => command.Any(arg => arg.StartsWith("item_id:", StringComparison.Ordinal)));
+    }
+
     [Fact]
     public async Task SubscriptionsShouldUseReturnedPathsAndStableProgrammeIdentity()
     {
@@ -289,6 +302,7 @@ public sealed class BbcSoundsClientTests
         public int? CurrentIndex { get; init; } = 0;
         public List<string> Queue { get; } = [];
         public List<string[]> Commands { get; } = [];
+        public string? RootMessage { get; init; }
         public BbcSoundsClient Client { get; }
         private readonly HttpClient http;
         public Fixture()
@@ -334,6 +348,7 @@ public sealed class BbcSoundsClientTests
                 object show = new { text = "The Mira Vale Show\nA fictional description", type = "link", presetParams = new { favorites_url = "soundslist://_CONTAINER_showa" }, @params = new { item_id = "8.5.3", touchToPlay = 1 } };
                 object[] items = path switch
                 {
+                    null when RootMessage is not null => [new { text = RootMessage }],
                     null when StationsAvailable => [new { text = "My Sounds", type = "link", presetParams = new { favorites_url = "soundslist://_MYSOUNDS" }, @params = new { item_id = "8" } },
                         Link("Stations & Schedules", "stations")],
                     null when LiveOnlyStations => [new { text = "My Sounds", type = "link", presetParams = new { favorites_url = "soundslist://_MYSOUNDS" }, @params = new { item_id = "8" } },

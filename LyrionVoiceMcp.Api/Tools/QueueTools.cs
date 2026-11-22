@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Diagnostics;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Contracts;
@@ -13,16 +12,16 @@ public sealed class QueueTools(IQueueService queueService)
 {
     [McpServerTool(
         Name = "get_queue",
-        Title = "Get a Lyrion player's queue",
+        Title = McpPrompts.GetQueue.Title,
         ReadOnly = true,
         Destructive = false,
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true,
         OutputSchemaType = typeof(GetQueueResponse))]
-    [Description("Get the complete current queue for an explicitly selected Lyrion player.")]
+    [McpPrompt(McpPrompts.GetQueue.Description)]
     public async Task<CallToolResult> GetQueueAsync(
-        [Description("A raw LMS player ID or exact unique player name returned by get_player_status.")] string player,
+        [McpPrompt(McpPrompts.Player)] string player,
         CancellationToken cancellationToken = default)
     {
         try

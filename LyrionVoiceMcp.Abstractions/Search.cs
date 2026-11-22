@@ -400,7 +400,8 @@ public abstract record SearchOutcome;
 public sealed record SearchSucceeded(
     IReadOnlyList<SearchCandidateResult> Results,
     IReadOnlyList<SearchCandidateResult> TopTracks,
-    ExactArtistMatchResult? ExactArtistMatch = null) : SearchOutcome;
+    ExactArtistMatchResult? ExactArtistMatch = null,
+    string? ProviderDisplayName = null) : SearchOutcome;
 
 public sealed record SearchRejected(
     SearchRejectionReason Reason,

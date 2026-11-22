@@ -17,9 +17,17 @@ public sealed record ProviderSearchResult(
     IReadOnlyList<ProviderSearchCandidate> Candidates,
     LmsSearchRequestObservation Observation);
 
-public interface IExplicitSearchSource
+public enum ProviderConfigurationStatus { Unknown, NotInstalled, NotConfigured, Configured }
+
+public interface IOnlineProvider
 {
     string ProviderId { get; }
+    string DisplayName { get; }
+    Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken);
+}
+
+public interface IExplicitSearchSource : IOnlineProvider
+{
     Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken cancellationToken);
 }
 

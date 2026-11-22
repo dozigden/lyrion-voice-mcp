@@ -8,6 +8,7 @@ describe('OperationalHomeView', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
     vi.restoreAllMocks();
+    vi.spyOn(api, 'getProviders').mockResolvedValue({ providers: [], refreshing: false });
     vi.spyOn(api, 'getCatalogue').mockResolvedValue({
       summary: null,
       latestRefresh: null
@@ -52,6 +53,52 @@ describe('OperationalHomeView', () => {
     expect(wrapper.text()).not.toContain('Channel');
     expect(wrapper.get('h1').text()).toBe('System overview');
     expect(wrapper.findAll('.operation-row')).toHaveLength(2);
+  });
+
+  it('lists supported providers and reflects configuration changes on refresh', async () => {
+    vi.spyOn(api, 'getVersion').mockRejectedValue(new Error('Unavailable'));
+    vi.spyOn(api, 'getLmsConnection').mockRejectedValue(new Error('Unavailable'));
+    const providers: api.OnlineProvider[] = [
+      { id: 'qobuz', displayName: 'Qobuz', status: 'needs_setup' },
+      { id: 'bbc-sounds', displayName: 'BBC Sounds', status: 'unknown' },
+      { id: 'fiction', displayName: 'Fiction', status: 'not_installed' }
+    ];
+    vi.mocked(api.getProviders).mockResolvedValueOnce({ providers, refreshing: false });
+    vi.spyOn(api, 'refreshProviders').mockResolvedValueOnce({
+      providers: [{ ...providers[0]!, status: 'configured' }, ...providers.slice(1)], refreshing: false
+    });
+    const wrapper = mount(OperationalHomeView, { global: { plugins: [createPinia()] } });
+    await flushPromises();
+    const section = wrapper.get('.online-providers');
+    expect(section.findAll('dd').map(row => row.text())).toEqual(['Needs setup', 'Status unknown', 'Not installed']);
+    await section.get('button').trigger('click');
+    await flushPromises();
+    expect(section.findAll('dt').map(row => row.text())).toEqual(['Qobuz', 'BBC Sounds', 'Fiction']);
+    expect(section.get('dd').text()).toBe('Configured');
+    wrapper.unmount();
+  });
+
+  it('reads progress while discovery is active and stops when it finishes', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    vi.spyOn(api, 'getVersion').mockRejectedValue(new Error('Unavailable'));
+    vi.spyOn(api, 'getLmsConnection').mockRejectedValue(new Error('Unavailable'));
+    vi.mocked(api.getProviders).mockResolvedValueOnce({ providers: [], refreshing: true })
+      .mockResolvedValue({ providers: [], refreshing: false });
+    const refresh = vi.spyOn(api, 'refreshProviders');
+    const wrapper = mount(OperationalHomeView, { global: { plugins: [createPinia()] } });
+    try {
+      await flushPromises();
+      expect(wrapper.get('.online-providers button').text()).toBe('Checking…');
+      await vi.advanceTimersByTimeAsync(1000);
+      await flushPromises();
+      expect(wrapper.get('.online-providers button').text()).toBe('Refresh');
+      await vi.advanceTimersByTimeAsync(60000);
+      expect(api.getProviders).toHaveBeenCalledTimes(2);
+      expect(refresh).not.toHaveBeenCalled();
+    } finally {
+      wrapper.unmount();
+      vi.useRealTimers();
+    }
   });
 
   it('shows an unavailable operational API', async () => {

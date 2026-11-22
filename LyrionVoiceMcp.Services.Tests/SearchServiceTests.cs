@@ -1,6 +1,7 @@
 using System.Runtime.CompilerServices;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Services;
+using LyrionVoiceMcp.Services.Providers;
 using LyrionVoiceMcp.Abstractions.Providers;
 using Microsoft.Extensions.Logging.Abstractions;
 
@@ -1636,8 +1637,10 @@ public sealed class SearchServiceTests
         var catalogue = new StubCatalogueSearch([]);
         var references = new ReferenceCodecTestContext();
         var observations = new RecordingSearchObservationStore();
+        var snapshot = new OnlineProviderSnapshot();
+        snapshot.Publish(new("fiction", "Fiction", ProviderConfigurationStatus.Configured));
         var service = CreateService(catalogue, new StubPlaylistSearch([]), references.Search, observations,
-            explicitSources: [new FictionalSearchSource()]);
+            snapshot: snapshot, explicitSources: [new FictionalSearchSource()]);
 
         var outcome = await service.SearchAsync(new SearchCriteria("Lantern", Provider: "fiction"),
             TestContext.Current.CancellationToken);
@@ -1671,6 +1674,9 @@ public sealed class SearchServiceTests
 
     private sealed class FictionalSearchSource : IExplicitSearchSource
     {
+        public string DisplayName => "Fiction";
+        public Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken) =>
+            Task.FromResult(ProviderConfigurationStatus.Configured);
         public string ProviderId => "fiction";
         public Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlyList<ProviderSearchCandidate>>([new(new MediaIdentity(MediaEntityKind.Track,
@@ -1689,7 +1695,7 @@ public sealed class SearchServiceTests
         ICatalogueAlbumResolver? albums = null,
         ICatalogueSearchAvailabilityService? searchAvailability = null,
         IEnumerable<IProviderSearchSource>? providers = null,
-        IEnumerable<IExplicitSearchSource>? explicitSources = null) => new(
+        IEnumerable<IExplicitSearchSource>? explicitSources = null, OnlineProviderSnapshot? snapshot = null) => new(
             catalogue,
             artistTracks ?? new EmptyArtistTrackResolver(),
             tracks ?? new EmptyTrackResolver(),
@@ -1705,7 +1711,8 @@ public sealed class SearchServiceTests
                 NullLogger<SearchObservationRecorder>.Instance),
             TimeProvider.System,
             searchAvailability ?? PassthroughCatalogueSearchAvailabilityService.Instance,
-            NullLogger<SearchService>.Instance, providers, explicitSources);
+            NullLogger<SearchService>.Instance,
+            new OnlineProviderDirectory(explicitSources ?? [], [], snapshot ?? new()), providers);
 
     private sealed class StubCatalogueSearch(
         IReadOnlyList<CatalogueSearchCandidate> results) : ICatalogueSearchResolver

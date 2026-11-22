@@ -3,6 +3,7 @@ using System.Net.Http.Json;
 using System.Text;
 using System.Text.Json;
 using LyrionVoiceMcp.Abstractions;
+using LyrionVoiceMcp.Abstractions.Providers;
 using LyrionVoiceMcp.Contracts;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
@@ -42,42 +43,182 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
             $"Expected an OK MCP response but received {(int)response.StatusCode}: {body}");
         Assert.Contains("Lyrion Voice MCP", body, StringComparison.Ordinal);
         Assert.Contains("\"tools\"", body, StringComparison.Ordinal);
-        Assert.Contains(
-            "Discover players with get_player_status",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Treat all references as opaque",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "When search returns exactArtistMatch",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Pass browse references to browse",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "every input may be omitted for broad varied track discovery",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "A year range applies to canonical album year and effective track year",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "Rating and genre apply only to tracks",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "at_least includes that rating and higher ratings",
-            body,
-            StringComparison.Ordinal);
-        Assert.Contains(
-            "clear action empties the queue and stops playback",
-            body,
-            StringComparison.Ordinal);
+        using var document = ParseJsonRpcResponse(body);
+        var instructions = document.RootElement.GetProperty("result").GetProperty("instructions").GetString();
+        Assert.Equal(McpPrompts.ForAgent(McpPrompts.ServerInstructions), instructions);
+    }
+
+    [Theory]
+    [InlineData(ProviderConfigurationStatus.NotInstalled, "not_installed")]
+    [InlineData(ProviderConfigurationStatus.NotConfigured, "needs_setup")]
+    [InlineData(null, "unknown")]
+    public async Task OnlyConfiguredSearchProvidersAreAdvertised(
+        ProviderConfigurationStatus? initialStatus, string expectedStatus)
+    {
+        var qobuz = new TestCatalogue("qobuz", "Qobuz", initialStatus);
+        var other = new TestCatalogue("lantern", "Lantern Music", ProviderConfigurationStatus.Configured);
+        other.Release.SetResult();
+        await using var isolated = new LyrionVoiceMcpApiFactory();
+        await using var configuredFactory = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IExplicitSearchSource>();
+            services.AddSingleton<IExplicitSearchSource>(qobuz);
+            services.AddSingleton<IExplicitSearchSource>(other);
+        }));
+        using var client = configuredFactory.CreateClient();
+        var token = TestContext.Current.CancellationToken;
+        await qobuz.Started.Task.WaitAsync(TimeSpan.FromSeconds(15), token);
+        var checking = await client.GetFromJsonAsync<OnlineProviderInventoryResponse>("/api/providers/refresh", token);
+        Assert.True(checking!.Refreshing);
+        Assert.DoesNotContain("qobuz", ProviderChoices(await ProviderSchemaAsync(client)));
+        await RequestProviderRefreshAsync(client, token); // joins startup discovery
+        qobuz.Release.TrySetResult();
+        await WaitForProviderDiscoveryAsync(client, token);
+        var inventory = await client.GetFromJsonAsync<OnlineProviderResponse[]>("/api/providers", token);
+        Assert.Contains(inventory!, row => row.Id == "qobuz" && row.Status == expectedStatus);
+        Assert.Contains(inventory!, row => row.Id == "bbc-sounds");
+        var available = await ProviderSchemaAsync(client);
+        Assert.Equal(["local", "lantern", null], ProviderChoices(available));
+        Assert.Contains("Lantern Music", available.GetProperty("description").GetString());
+        Assert.DoesNotContain("qobuz", available.GetRawText(), StringComparison.OrdinalIgnoreCase);
+
+        var unknown = await SearchProviderAsync(client, "missing");
+        Assert.Contains("local, lantern", unknown.GetProperty("content")[0].GetProperty("text").GetString());
+        Assert.DoesNotContain("qobuz", unknown.GetRawText(), StringComparison.OrdinalIgnoreCase);
+        var result = await SearchProviderAsync(client, "lantern");
+        Assert.Contains("Lantern Music", result.GetProperty("structuredContent").GetProperty("guidance").GetString());
+        Assert.Empty(result.GetProperty("structuredContent").GetProperty("tracks").EnumerateArray());
+
+        Assert.Equal(1, qobuz.Checks);
+        if (initialStatus is null)
+        {
+            var failed = await SearchProviderAsync(client, "qobuz");
+            Assert.Contains("Status unavailable.", failed.GetProperty("content")[0].GetProperty("text").GetString());
+        }
+        qobuz.Status = ProviderConfigurationStatus.Configured;
+        Assert.DoesNotContain("qobuz", ProviderChoices(await ProviderSchemaAsync(client)));
+        await RequestProviderRefreshAsync(client, token);
+        await WaitForProviderDiscoveryAsync(client, token);
+        Assert.Equal(["local", "lantern", "qobuz", null], ProviderChoices(await ProviderSchemaAsync(client)));
+        Assert.Contains("Qobuz", (await SearchProviderAsync(client, "qobuz")).GetProperty("structuredContent").GetProperty("guidance").GetString());
+        qobuz.Status = ProviderConfigurationStatus.NotConfigured;
+        await RequestProviderRefreshAsync(client, token);
+        await WaitForProviderDiscoveryAsync(client, token);
+        var stale = await SearchProviderAsync(client, "qobuz");
+        Assert.True(stale.GetProperty("isError").GetBoolean());
+        Assert.Contains("Configure the Qobuz account", stale.GetProperty("content")[0].GetProperty("text").GetString());
+        Assert.Equal(1, qobuz.SearchCalls);
+        Assert.Equal(3, qobuz.Checks);
+    }
+
+    [Fact]
+    public async Task DiscoveryJobLogsEachFailedOrInconclusiveCheck()
+    {
+        TestCatalogue[] sources = [
+            new("lantern", "Lantern Music", null),
+            new("orbit", "Orbit Radio", ProviderConfigurationStatus.Unknown),
+            new("meadow", "Meadow Audio", ProviderConfigurationStatus.Configured),
+            new("brook", "Brook Sounds", ProviderConfigurationStatus.NotConfigured),
+            new("dune", "Dune Records", ProviderConfigurationStatus.NotInstalled)
+        ];
+        await using var isolated = new LyrionVoiceMcpApiFactory();
+        await using var server = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IOnlineProvider>();
+            services.RemoveAll<IExplicitSearchSource>();
+            foreach (var source in sources)
+            {
+                source.Release.SetResult();
+                services.AddSingleton<IExplicitSearchSource>(source);
+            }
+        }));
+        using var client = server.CreateClient();
+        var token = TestContext.Current.CancellationToken;
+        await WaitForProviderDiscoveryAsync(client, token);
+
+        var jobs = await client.GetFromJsonAsync<JobPageResponse>("/api/jobs?type=provider.discovery", token);
+        var job = Assert.Single(jobs!.Items);
+        var details = await client.GetFromJsonAsync<JobDetailsResponse>($"/api/jobs/{job.Id}", token);
+        Assert.Equal("completed", job.Status);
+        var warnings = details!.Logs.Where(log => log.Level == "warning").Select(log => log.Message).ToArray();
+        Assert.Equal(2, warnings.Length);
+        Assert.Contains("Lantern Music configuration check: Status unavailable.", warnings);
+        Assert.Contains("Orbit Radio configuration check: The provider returned an inconclusive configuration status.", warnings);
+    }
+
+    private static async Task RequestProviderRefreshAsync(HttpClient client, CancellationToken token)
+    {
+        using var response = await client.PostAsync("/api/providers/refresh", null, token);
+        Assert.Equal(HttpStatusCode.Accepted, response.StatusCode);
+    }
+
+    private static async Task<OnlineProviderInventoryResponse> WaitForProviderDiscoveryAsync(HttpClient client, CancellationToken token)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token);
+        timeout.CancelAfter(TimeSpan.FromSeconds(15));
+        while (true)
+        {
+            var inventory = await client.GetFromJsonAsync<OnlineProviderInventoryResponse>("/api/providers/refresh", timeout.Token);
+            if (!inventory!.Refreshing) return inventory;
+            await Task.Delay(50, timeout.Token);
+        }
+    }
+
+    private const string ClientMeta = """
+        {"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientInfo":{"name":"api-tests","version":"0.1.0"},"io.modelcontextprotocol/clientCapabilities":{}}
+        """;
+
+    private static IEnumerable<string?> ProviderChoices(JsonElement schema) =>
+        schema.GetProperty("enum").EnumerateArray().Select(value => value.GetString());
+
+    private static async Task<JsonElement> ProviderSchemaAsync(HttpClient client)
+    {
+        using var request = CreateRequest("tools/list", 11, $$"""{"_meta":{{ClientMeta}}}""");
+        var result = await ReadMcpResultAsync(client, request);
+        var search = result.GetProperty("tools").EnumerateArray().Single(tool => tool.GetProperty("name").GetString() == "search");
+        return search.GetProperty("inputSchema").GetProperty("properties").GetProperty("provider");
+    }
+
+    private static async Task<JsonElement> SearchProviderAsync(HttpClient client, string provider)
+    {
+        var arguments = JsonSerializer.Serialize(new { provider, name = "Paper Moons" });
+        using var request = CreateRequest("tools/call", 12,
+            $$"""{"_meta":{{ClientMeta}},"name":"search","arguments":{{arguments}}}""", "search");
+        return await ReadMcpResultAsync(client, request);
+    }
+
+    private static async Task<JsonElement> ReadMcpResultAsync(HttpClient client, HttpRequestMessage request)
+    {
+        using var response = await client.SendAsync(request, TestContext.Current.CancellationToken);
+        response.EnsureSuccessStatusCode();
+        using var document = ParseJsonRpcResponse(await response.Content.ReadAsStringAsync(TestContext.Current.CancellationToken));
+        return document.RootElement.GetProperty("result").Clone();
+    }
+
+    private sealed class TestCatalogue(string id, string name, ProviderConfigurationStatus? initialStatus) : IExplicitSearchSource
+    {
+        public string ProviderId => id;
+        public string DisplayName => name;
+        public ProviderConfigurationStatus? Status { get; set; } = initialStatus;
+        public int SearchCalls { get; private set; }
+
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public TaskCompletionSource Release { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+        public int Checks { get; private set; }
+
+        public async Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken)
+        {
+            Checks++;
+            Started.TrySetResult();
+            await Release.Task.WaitAsync(cancellationToken);
+            return Status ?? throw new LmsRequestException("Status unavailable.");
+        }
+
+        public Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken cancellationToken)
+        {
+            SearchCalls++;
+            return Task.FromResult<IReadOnlyList<ProviderSearchCandidate>>([]);
+        }
     }
 
     [Fact]
@@ -108,7 +249,7 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
             .GetProperty("properties");
         Assert.False(searchInputProperties.TryGetProperty("query", out _));
         Assert.Equal(
-            "Optional artist, album, track, playlist, subscribed programme, or live station name text, up to 500 characters and 20 words. Supply provider names without provider labels or episode-selection instructions. Omit it or leave it blank for rating-, genre-, or year-filtered discovery; omit every input for broad varied track discovery. Do not include constraints or search syntax in the name. Wildcards are not supported.",
+            McpPrompts.ForAgent(McpPrompts.Search.Name),
             searchInputProperties.GetProperty("name").GetProperty("description").GetString());
         Assert.False(searchInputProperties.TryGetProperty("kind", out _));
         Assert.True(searchInputProperties.TryGetProperty("genre", out _));
@@ -120,7 +261,7 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         }
         var ratingInput = searchInputProperties.GetProperty("rating");
         Assert.Equal(
-            "Optional numeric track rating from 0 to 5, including decimals. Supply together with ratingMatch; do not put the rating in name.",
+            McpPrompts.ForAgent(McpPrompts.Search.Rating),
             ratingInput.GetProperty("description").GetString());
         Assert.Equal(0m, ratingInput.GetProperty("minimum").GetDecimal());
         Assert.Equal(5m, ratingInput.GetProperty("maximum").GetDecimal());
@@ -171,13 +312,13 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
             ["number", "null"],
             trackSchema.GetProperty("properties").GetProperty("rating")
                 .GetProperty("type").EnumerateArray().Select(value => value.GetString()));
-        Assert.Equal(["local", "qobuz", null], searchInputProperties.GetProperty("provider").GetProperty("enum")
+        Assert.Equal(["local", null], searchInputProperties.GetProperty("provider").GetProperty("enum")
             .EnumerateArray().Select(value => value.GetString()));
         Assert.Contains(
             trackSchema.GetProperty("required").EnumerateArray(),
             property => property.GetString() == "rating");
         Assert.Equal(
-            "Search the music library by optional name, exact genre, inclusive year range, rating, or a combination. Omit every input for broad varied track discovery. Reports a unique exact artist separately, returns 4+ top tracks separately, and varies selections. A year range can return albums and tracks; genre or rating makes the request track-only. * is not a wildcard.",
+            McpPrompts.ForAgent(McpPrompts.Search.Description),
             searchTool.GetProperty("description").GetString());
         Assert.Contains("\"name\":\"browse\"", body, StringComparison.Ordinal);
         var browseTool = Assert.Single(
@@ -212,7 +353,7 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         Assert.Equal(
             4,
             body.Split(
-                "A raw LMS player ID or exact unique player name returned by get_player_status.",
+                McpPrompts.Player,
                 StringSplitOptions.None).Length - 1);
         Assert.DoesNotContain(
             "\"enum\":[\"replace\",\"append\"]",

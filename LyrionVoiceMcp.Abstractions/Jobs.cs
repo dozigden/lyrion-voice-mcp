@@ -2,6 +2,7 @@ namespace LyrionVoiceMcp.Abstractions;
 
 public static class JobTypes
 {
+    public const string ProviderDiscovery = "provider.discovery";
     public const string CatalogueRefresh = "catalogue.refresh";
     public const string CatalogueChangeCheck = "catalogue.change-check";
     public const string SearchIndexRebuild = "search-index.rebuild";

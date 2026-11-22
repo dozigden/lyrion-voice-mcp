@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -10,7 +9,7 @@ public sealed record SearchArtist(string Name, string BrowseRef);
 
 public sealed record SearchExactArtistMatch(
     string Name,
-    [property: Description("The number of distinct canonical catalogue album identities considered for this search's exact-artist album preview. Null when album expansion was not performed. Separate LMS album records count separately when their catalogue identities differ.")]
+    [property: McpPrompt(McpPrompts.Search.DiscographyAlbumCount)]
     int? DiscographyAlbumCount,
     string DiscographyBrowseRef);
 
@@ -24,7 +23,7 @@ public sealed record SearchTrack(
     string Title,
     string? Artist,
     string? Album,
-    [property: Description("The track's numeric 0 to 5 star rating, or null when the provider supplies no library rating.")]
+    [property: McpPrompt(McpPrompts.Search.TrackRating)]
     decimal? Rating,
     string PlayRef);
 
@@ -80,7 +79,7 @@ public sealed record BrowseItem(
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public string? PlayRef { get; init; }
 
-    [Description("For tracks returned from rating browse, the numeric 0 to 5 rating. Omitted otherwise.")]
+    [McpPrompt(McpPrompts.Browse.TrackRating)]
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public decimal? Rating { get; init; }
 }

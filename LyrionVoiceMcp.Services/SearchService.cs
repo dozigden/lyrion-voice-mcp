@@ -21,8 +21,8 @@ internal sealed partial class SearchService(
     TimeProvider timeProvider,
     ICatalogueSearchAvailabilityService searchAvailability,
     ILogger<SearchService> logger,
-    IEnumerable<IProviderSearchSource>? providers = null,
-    IEnumerable<IExplicitSearchSource>? explicitSources = null) : ISearchService
+    Providers.OnlineProviderDirectory onlineProviders,
+    IEnumerable<IProviderSearchSource>? providers = null) : ISearchService
 {
     public Task<SearchOutcome> SearchAsync(
         string query,
@@ -94,8 +94,13 @@ internal sealed partial class SearchService(
 
         if (!criteria.UsesLocalSearch)
         {
-            var source = explicitSources?.SingleOrDefault(item => string.Equals(item.ProviderId, criteria.Provider?.Trim(), StringComparison.OrdinalIgnoreCase));
-            if (source is null) return new SearchRejected(SearchRejectionReason.InvalidQuery, "Unknown search provider. Use local or qobuz, or omit provider.");
+            var source = onlineProviders.FindSearchSource(criteria.Provider!);
+            if (source is null)
+            {
+                var configured = onlineProviders.GetConfiguredSearchSources();
+                var choices = string.Join(", ", configured.Select(provider => provider.Id).Prepend("local"));
+                return new SearchRejected(SearchRejectionReason.InvalidQuery, $"Unknown search provider. Available choices: {choices}.");
+            }
             if (query is null || genre is not null || yearRange is not null || criteria.RatingConstraint is not null)
                 return new SearchRejected(SearchRejectionReason.InvalidQuery, $"Search with provider {source.ProviderId} requires a media name and supports name-only search.");
             return await SearchProviderAsync(source, criteria.Query!, query, cancellationToken);
@@ -826,13 +831,24 @@ internal sealed partial class SearchService(
             with { Provider = source.ProviderId };
         try
         {
+            var provider = onlineProviders.Status(source);
+            if (provider.Status != ProviderConfigurationStatus.Configured)
+            {
+                var reason = provider.Status switch
+                {
+                    ProviderConfigurationStatus.NotInstalled => $"The {provider.DisplayName} plugin is not installed.",
+                    ProviderConfigurationStatus.NotConfigured => $"Configure the {provider.DisplayName} account in LMS before searching.",
+                    _ => provider.Failure ?? $"Could not confirm whether {provider.DisplayName} is configured. Refresh online providers in the System overview."
+                };
+                throw new LmsRequestException(reason);
+            }
             var matches = await source.SearchAsync(query, cancellationToken);
             var candidates = matches.Select((match, i) => new SearchCandidateOccurrence(i + 1, Guid.NewGuid().ToString("N"),
                 match.Identity, match.Title, match.Artist, match.Album, MatchSignal: match.MatchSignal,
                 ProviderBrowseTarget: match.BrowseTarget, ProviderMediaTarget: match.MediaTarget)).ToArray();
             var request = CatalogueRequest(source.ProviderId, "search", LmsSearchRequestStatus.Completed, null, watch.ElapsedMilliseconds, candidates.Length);
             await observationRecorder.RecordCompletedAsync(observation, [request], null, candidates, watch.ElapsedMilliseconds, cancellationToken);
-            return new SearchSucceeded(candidates.Select(ToResult).ToArray(), []);
+            return new SearchSucceeded(candidates.Select(ToResult).ToArray(), [], ProviderDisplayName: provider.DisplayName);
         }
         catch (LmsRequestException ex)
         {

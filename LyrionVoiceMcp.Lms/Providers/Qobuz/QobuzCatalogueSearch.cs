@@ -20,13 +20,10 @@ internal sealed partial class QobuzClient
     ];
 
     public string ProviderId => PluginCommand;
+    public string DisplayName => "Qobuz";
 
     public async Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken cancellationToken)
     {
-        var status = await GetConfigurationStatusAsync(cancellationToken);
-        if (status != QobuzConfigurationStatus.Configured)
-            throw new LmsRequestException(status == QobuzConfigurationStatus.NotInstalled
-                ? "The Qobuz plugin is not installed." : "Configure the Qobuz account in LMS before searching.");
         var player = await SelectPlayerAsync(cancellationToken);
         var groups = await FindSearchGroupsAsync(player, name, cancellationToken);
         var results = new List<ProviderSearchCandidate>();
@@ -132,7 +129,7 @@ internal sealed partial class QobuzClient
     public async Task<int> GetPlayableCountAsync(ProviderMediaTarget target, CancellationToken token)
     {
         if (target is QobuzAudioTarget audio)
-            return TrackIdentity(audio.Url) is not null && await GetConfigurationStatusAsync(token) == QobuzConfigurationStatus.Configured ? 1 : 0;
+            return TrackIdentity(audio.Url) is not null ? 1 : 0;
         if (target is not QobuzCollectionTarget collection) return 0;
         return (await BrowseAsync(collection.Location, token)).Count;
     }

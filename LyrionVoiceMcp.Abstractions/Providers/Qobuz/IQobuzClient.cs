@@ -5,14 +5,7 @@ public interface IQobuzClient
     Task<IReadOnlyList<QobuzAlbum>> ReadReleasesAsync(CancellationToken cancellationToken);
     Task<IReadOnlyList<QobuzTrack>> ReadTracksAsync(QobuzAlbum album, CancellationToken cancellationToken);
     Task SubmitAsync(string playerId, QobuzTrackTarget track, ProviderPlaybackCommand command, CancellationToken cancellationToken);
-    Task<QobuzConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken);
-}
-
-public enum QobuzConfigurationStatus
-{
-    NotInstalled,
-    NotConfigured,
-    Configured
+    Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken);
 }
 
 public sealed record QobuzAlbum(string Label, string? Artwork)

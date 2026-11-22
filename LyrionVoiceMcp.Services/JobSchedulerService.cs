@@ -28,6 +28,9 @@ public sealed class JobSchedulerService(
             try
             {
                 await using var scope = scopeFactory.CreateAsyncScope();
+                if (!startupReadinessChecked)
+                    await scope.ServiceProvider.GetRequiredService<Providers.ProviderDiscovery>()
+                        .EnqueueAsync(startup: true, stoppingToken);
                 await EnqueueScheduledJobsIfDueAsync(scope.ServiceProvider, stoppingToken);
                 if (!startupReadinessChecked)
                 {

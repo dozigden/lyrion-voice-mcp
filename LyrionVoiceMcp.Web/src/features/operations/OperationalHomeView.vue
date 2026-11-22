@@ -26,6 +26,25 @@
       </article>
     </section>
 
+    <section class="online-providers" aria-labelledby="providers-title">
+      <header class="operation-row__title">
+        <h2 id="providers-title">Online providers</h2>
+        <button type="button" class="refresh-button" aria-label="Refresh online providers"
+          :disabled="operations.providersLoading || (operations.providersRefreshing && !operations.providersError)" @click="refreshProviders">
+          {{ operations.providersRefreshing && !operations.providersError ? 'Checking…' : 'Refresh' }}
+        </button>
+      </header>
+      <p v-if="operations.providersError" class="error-message" role="alert">{{ operations.providersError }}</p>
+      <dl v-else-if="operations.providers?.length">
+        <div v-for="provider in operations.providers" :key="provider.id">
+          <dt>{{ provider.displayName }}</dt>
+          <dd>{{ providerStatusLabels[provider.status] }}</dd>
+        </div>
+      </dl>
+      <p v-else-if="operations.providersLoading" class="muted">Checking…</p>
+      <p v-else class="muted">No supported online providers.</p>
+    </section>
+
     <section class="maintenance" aria-label="Catalogue maintenance">
       <section class="operation-row" aria-labelledby="catalogue-title">
         <header class="operation-row__title">
@@ -86,12 +105,17 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted } from 'vue';
 import { catalogueHeadline, indexHeadline } from './headlineStatus';
+import type { OnlineProvider } from './operationsApi';
 import { useOperationsStore } from './operationsStore';
 
 const operations = useOperationsStore();
+const providerStatusLabels: Record<OnlineProvider['status'], string> = {
+  configured: 'Configured', needs_setup: 'Needs setup', not_installed: 'Not installed', unknown: 'Status unknown'
+};
 const mcpEndpoint = new URL('/mcp', window.location.origin).href;
 let operationPollTimer: ReturnType<typeof setTimeout> | undefined;
 let operationPollingActive = false;
+let providerPollTimer: ReturnType<typeof setTimeout> | undefined;
 const controller = new AbortController();
 
 const lmsStatusLabel = computed(() => {
@@ -143,6 +167,7 @@ const indexStatusPillClass = computed(() => ({
 
 onMounted(async () => {
   operationPollingActive = true;
+  void loadProviders();
   await Promise.all([
     operations.load(controller.signal),
     operations.loadCatalogue(controller.signal),
@@ -154,8 +179,26 @@ onMounted(async () => {
 onUnmounted(() => {
   operationPollingActive = false;
   controller.abort();
+  clearTimeout(providerPollTimer);
   clearOperationPoll();
 });
+
+async function loadProviders(): Promise<void> {
+  await operations.loadProviders(controller.signal);
+  scheduleProviderPoll();
+}
+
+async function refreshProviders(): Promise<void> {
+  await operations.refreshProviders(controller.signal);
+  scheduleProviderPoll();
+}
+
+function scheduleProviderPoll(): void {
+  clearTimeout(providerPollTimer);
+  if (!controller.signal.aborted && operations.providersRefreshing && !operations.providersError) {
+    providerPollTimer = setTimeout(loadProviders, 1000);
+  }
+}
 
 async function rebuildCatalogue(): Promise<void> {
   await operations.rebuild(controller.signal);
@@ -234,6 +277,11 @@ function formatBytes(value: number): string {
 .connection .connection-identity { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 16px; margin:0 0 4px; }
 .connection-identity strong { font-size:16px; overflow-wrap:anywhere; }
 .connection code { display:block; overflow-wrap:anywhere; font-size:14px; }
+.online-providers { margin-bottom:20px; }
+.online-providers h2 { margin:0; font-size:16px; }
+.online-providers dl,.online-providers p { margin:8px 16px; }
+.online-providers dl > div { display:grid; grid-template-columns:minmax(0,12rem) auto; gap:12px; padding:4px 0; }
+.online-providers dd { margin:0; font-size:14px; color:var(--text-muted); }
 .maintenance { display:grid; gap:20px; }
 .operation-row { min-width:0; }
 .operation-row__title { display:grid; grid-template-columns:minmax(0,1fr) auto; align-items:center; gap:16px; padding:8px 16px; background:var(--heading-band); color:var(--selection); }

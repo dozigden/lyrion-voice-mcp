@@ -1,4 +1,3 @@
-using System.ComponentModel;
 using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Contracts;
 using ModelContextProtocol;
@@ -11,13 +10,13 @@ public sealed class PlayerTools(IPlayerStatusService playerStatusService)
 {
     [McpServerTool(
         Name = "get_player_status",
-        Title = "Get Lyrion player status",
+        Title = McpPrompts.GetPlayerStatus.Title,
         ReadOnly = true,
         Destructive = false,
         Idempotent = true,
         OpenWorld = false,
         UseStructuredContent = true)]
-    [Description("Discover every player known to the configured Lyrion Music Server and return its full voice-relevant power, playback, volume, mute, and now-playing state.")]
+    [McpPrompt(McpPrompts.GetPlayerStatus.Description)]
     public async Task<GetPlayerStatusResponse> GetPlayerStatusAsync(
         CancellationToken cancellationToken)
     {
