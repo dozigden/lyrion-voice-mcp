@@ -1,5 +1,5 @@
 NuGet Package: ModelContextProtocol
-Version: 2.4.0
+Version: 2.5.0
 Declared Licence Expression: Apache-2.0
 Copyright: © Model Context Protocol a Series of LF Projects, LLC.
 

@@ -1,5 +1,5 @@
-NuGet Package: Microsoft.Extensions.AI.Abstractions
-Version: 10.11.0
+NuGet Package: Microsoft.Extensions.Diagnostics.Abstractions
+Version: 11.0.1
 Declared Licence Expression: MIT
 Copyright: © Microsoft Corporation. All rights reserved.
 

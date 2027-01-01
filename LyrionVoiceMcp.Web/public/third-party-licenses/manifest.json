@@ -342,18 +342,158 @@
       "ecosystem": "nuget",
       "entryType": "licence",
       "packageName": "Microsoft.Extensions.AI.Abstractions",
-      "version": "10.11.0",
+      "version": "11.1.0",
       "declaredLicence": "MIT",
       "declaredLicenceSource": "MIT",
       "sourceType": "nuget-expression-text",
-      "sourceFile": "NuGet/Microsoft.Extensions.AI.Abstractions/10.11.0/microsoft.extensions.ai.abstractions.nuspec",
+      "sourceFile": "NuGet/Microsoft.Extensions.AI.Abstractions/11.1.0/microsoft.extensions.ai.abstractions.nuspec",
       "sourceFiles": [
-        "NuGet/Microsoft.Extensions.AI.Abstractions/10.11.0/microsoft.extensions.ai.abstractions.nuspec",
+        "NuGet/Microsoft.Extensions.AI.Abstractions/11.1.0/microsoft.extensions.ai.abstractions.nuspec",
         "../LICENSE"
       ],
-      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.ai.abstractions-10.11.0.txt",
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.ai.abstractions-11.1.0.txt",
       "runtimeAssets": [
         "lib/net10.0/Microsoft.Extensions.AI.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Caching.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Caching.Abstractions/11.0.1/microsoft.extensions.caching.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Caching.Abstractions/11.0.1/microsoft.extensions.caching.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.caching.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Caching.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "notice",
+      "packageName": "Microsoft.Extensions.Caching.Abstractions, Microsoft.Extensions.Configuration.Abstractions, Microsoft.Extensions.DependencyInjection.Abstractions, Microsoft.Extensions.Diagnostics.Abstractions, Microsoft.Extensions.FileProviders.Abstractions, Microsoft.Extensions.Hosting.Abstractions, Microsoft.Extensions.Logging.Abstractions, Microsoft.Extensions.Options, Microsoft.Extensions.Primitives, System.Diagnostics.DiagnosticSource shared third-party notices",
+      "displayName": "Microsoft.Extensions.Caching.Abstractions, Microsoft.Extensions.Configuration.Abstractions, Microsoft.Extensions.DependencyInjection.Abstractions, Microsoft.Extensions.Diagnostics.Abstractions, Microsoft.Extensions.FileProviders.Abstractions, Microsoft.Extensions.Hosting.Abstractions, Microsoft.Extensions.Logging.Abstractions, Microsoft.Extensions.Options, Microsoft.Extensions.Primitives, System.Diagnostics.DiagnosticSource 11.0.1 — shared third-party notices",
+      "version": "sha256:63602f4e12a4",
+      "sourceType": "nuget-package-notice",
+      "sourceFile": "NuGet/Microsoft.Extensions.Caching.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Caching.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.Configuration.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.DependencyInjection.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.Diagnostics.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.FileProviders.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.Hosting.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.Logging.Abstractions/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.Options/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/Microsoft.Extensions.Primitives/11.0.1/THIRD-PARTY-NOTICES.TXT",
+        "NuGet/System.Diagnostics.DiagnosticSource/11.0.1/THIRD-PARTY-NOTICES.TXT"
+      ],
+      "sourceSha256": "63602f4e12a4521c80c921faf58bd2abaabb376a5895dfe87857d4547c1c1179",
+      "coveredPackages": [
+        {
+          "packageName": "Microsoft.Extensions.Caching.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.Configuration.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.DependencyInjection.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.Diagnostics.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.FileProviders.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.Hosting.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.Logging.Abstractions",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.Options",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "Microsoft.Extensions.Primitives",
+          "version": "11.0.1"
+        },
+        {
+          "packageName": "System.Diagnostics.DiagnosticSource",
+          "version": "11.0.1"
+        }
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-third-party-notices-63602f4e12a4.txt",
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Configuration.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Configuration.Abstractions/11.0.1/microsoft.extensions.configuration.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Configuration.Abstractions/11.0.1/microsoft.extensions.configuration.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.configuration.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Configuration.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.DependencyInjection.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.DependencyInjection.Abstractions/11.0.1/microsoft.extensions.dependencyinjection.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.DependencyInjection.Abstractions/11.0.1/microsoft.extensions.dependencyinjection.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.dependencyinjection.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.DependencyInjection.Abstractions.dll"
       ],
       "targets": [
         "LyrionVoiceMcp.Api:net10.0"
@@ -412,17 +552,161 @@
     {
       "ecosystem": "nuget",
       "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Diagnostics.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Diagnostics.Abstractions/11.0.1/microsoft.extensions.diagnostics.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Diagnostics.Abstractions/11.0.1/microsoft.extensions.diagnostics.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.diagnostics.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Diagnostics.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.FileProviders.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.FileProviders.Abstractions/11.0.1/microsoft.extensions.fileproviders.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.FileProviders.Abstractions/11.0.1/microsoft.extensions.fileproviders.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.fileproviders.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.FileProviders.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Hosting.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Hosting.Abstractions/11.0.1/microsoft.extensions.hosting.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Hosting.Abstractions/11.0.1/microsoft.extensions.hosting.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.hosting.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Hosting.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Logging.Abstractions",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Logging.Abstractions/11.0.1/microsoft.extensions.logging.abstractions.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Logging.Abstractions/11.0.1/microsoft.extensions.logging.abstractions.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.logging.abstractions-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Logging.Abstractions.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Options",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Options/11.0.1/microsoft.extensions.options.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Options/11.0.1/microsoft.extensions.options.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.options-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Options.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "Microsoft.Extensions.Primitives",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/Microsoft.Extensions.Primitives/11.0.1/microsoft.extensions.primitives.nuspec",
+      "sourceFiles": [
+        "NuGet/Microsoft.Extensions.Primitives/11.0.1/microsoft.extensions.primitives.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-microsoft.extensions.primitives-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/Microsoft.Extensions.Primitives.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
       "packageName": "ModelContextProtocol",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "declaredLicence": "Apache-2.0",
       "declaredLicenceSource": "Apache-2.0",
       "sourceType": "nuget-expression-text",
-      "sourceFile": "NuGet/ModelContextProtocol/2.4.0/modelcontextprotocol.nuspec",
+      "sourceFile": "NuGet/ModelContextProtocol/2.5.0/modelcontextprotocol.nuspec",
       "sourceFiles": [
-        "NuGet/ModelContextProtocol/2.4.0/modelcontextprotocol.nuspec",
+        "NuGet/ModelContextProtocol/2.5.0/modelcontextprotocol.nuspec",
         "compliance/licence-texts/Apache-2.0.txt"
       ],
-      "outputFile": "compliance/third-party-licenses/nuget-modelcontextprotocol-2.4.0.txt",
+      "outputFile": "compliance/third-party-licenses/nuget-modelcontextprotocol-2.5.0.txt",
       "runtimeAssets": [
         "lib/net10.0/ModelContextProtocol.dll"
       ],
@@ -437,16 +721,16 @@
       "ecosystem": "nuget",
       "entryType": "licence",
       "packageName": "ModelContextProtocol.AspNetCore",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "declaredLicence": "Apache-2.0",
       "declaredLicenceSource": "Apache-2.0",
       "sourceType": "nuget-expression-text",
-      "sourceFile": "NuGet/ModelContextProtocol.AspNetCore/2.4.0/modelcontextprotocol.aspnetcore.nuspec",
+      "sourceFile": "NuGet/ModelContextProtocol.AspNetCore/2.5.0/modelcontextprotocol.aspnetcore.nuspec",
       "sourceFiles": [
-        "NuGet/ModelContextProtocol.AspNetCore/2.4.0/modelcontextprotocol.aspnetcore.nuspec",
+        "NuGet/ModelContextProtocol.AspNetCore/2.5.0/modelcontextprotocol.aspnetcore.nuspec",
         "compliance/licence-texts/Apache-2.0.txt"
       ],
-      "outputFile": "compliance/third-party-licenses/nuget-modelcontextprotocol.aspnetcore-2.4.0.txt",
+      "outputFile": "compliance/third-party-licenses/nuget-modelcontextprotocol.aspnetcore-2.5.0.txt",
       "runtimeAssets": [
         "lib/net10.0/ModelContextProtocol.AspNetCore.dll"
       ],
@@ -461,16 +745,16 @@
       "ecosystem": "nuget",
       "entryType": "licence",
       "packageName": "ModelContextProtocol.Core",
-      "version": "2.4.0",
+      "version": "2.5.0",
       "declaredLicence": "Apache-2.0",
       "declaredLicenceSource": "Apache-2.0",
       "sourceType": "nuget-expression-text",
-      "sourceFile": "NuGet/ModelContextProtocol.Core/2.4.0/modelcontextprotocol.core.nuspec",
+      "sourceFile": "NuGet/ModelContextProtocol.Core/2.5.0/modelcontextprotocol.core.nuspec",
       "sourceFiles": [
-        "NuGet/ModelContextProtocol.Core/2.4.0/modelcontextprotocol.core.nuspec",
+        "NuGet/ModelContextProtocol.Core/2.5.0/modelcontextprotocol.core.nuspec",
         "compliance/licence-texts/Apache-2.0.txt"
       ],
-      "outputFile": "compliance/third-party-licenses/nuget-modelcontextprotocol.core-2.4.0.txt",
+      "outputFile": "compliance/third-party-licenses/nuget-modelcontextprotocol.core-2.5.0.txt",
       "runtimeAssets": [
         "lib/net10.0/ModelContextProtocol.Core.dll"
       ],
@@ -590,6 +874,30 @@
       "outputFile": "compliance/third-party-licenses/nuget-sqlitepclraw.provider.e-sqlite3-2.1.14.txt",
       "runtimeAssets": [
         "lib/net6.0/SQLitePCLRaw.provider.e_sqlite3.dll"
+      ],
+      "targets": [
+        "LyrionVoiceMcp.Api:net10.0"
+      ],
+      "deliverables": [
+        "server-site"
+      ]
+    },
+    {
+      "ecosystem": "nuget",
+      "entryType": "licence",
+      "packageName": "System.Diagnostics.DiagnosticSource",
+      "version": "11.0.1",
+      "declaredLicence": "MIT",
+      "declaredLicenceSource": "MIT",
+      "sourceType": "nuget-expression-text",
+      "sourceFile": "NuGet/System.Diagnostics.DiagnosticSource/11.0.1/system.diagnostics.diagnosticsource.nuspec",
+      "sourceFiles": [
+        "NuGet/System.Diagnostics.DiagnosticSource/11.0.1/system.diagnostics.diagnosticsource.nuspec",
+        "../LICENSE"
+      ],
+      "outputFile": "compliance/third-party-licenses/nuget-system.diagnostics.diagnosticsource-11.0.1.txt",
+      "runtimeAssets": [
+        "lib/net10.0/System.Diagnostics.DiagnosticSource.dll"
       ],
       "targets": [
         "LyrionVoiceMcp.Api:net10.0"
