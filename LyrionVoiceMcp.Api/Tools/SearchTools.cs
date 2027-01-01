@@ -45,7 +45,7 @@ public sealed class SearchTools(ISearchService searchService)
                 SearchSucceeded succeeded => SuccessResult(MapResponse(
                     succeeded.Results,
                     succeeded.TopTracks,
-                    succeeded.ExactArtistMatch, succeeded.ProviderDisplayName)),
+                    succeeded.ExactArtistMatch, succeeded.ProviderDisplayName, criteria.UsesLocalSearch)),
                 SearchRejected rejected => ErrorResult(rejected.Message),
                 _ => throw new UnreachableException(
                     $"Unsupported search outcome {outcome.GetType().Name}.")
@@ -77,7 +77,7 @@ public sealed class SearchTools(ISearchService searchService)
     private static SearchResponse MapResponse(
         IReadOnlyList<SearchCandidateResult> candidates,
         IReadOnlyList<SearchCandidateResult> topTracks,
-        ExactArtistMatchResult? exactArtistMatch, string? providerDisplayName) =>
+        ExactArtistMatchResult? exactArtistMatch, string? providerDisplayName, bool local) =>
         new(
             providerDisplayName is null ? McpPrompts.ForAgent(McpPrompts.Search.ResultGuidance) : McpPrompts.Search.ProviderResultGuidance(providerDisplayName),
             exactArtistMatch is null
@@ -112,7 +112,11 @@ public sealed class SearchTools(ISearchService searchService)
                     candidate.Reference,
                     candidate.Reference))
                 .ToArray(),
-            Providers.BbcSounds.BbcSoundsSearchMapper.MapSubscriptions(candidates),
+            local ? [] : candidates.Where(candidate => candidate.Kind == MediaEntityKind.Programme)
+                .Select(candidate => new SearchProgramme(candidate.Title, candidate.Detail, candidate.Reference)).ToArray(),
+            candidates.Where(candidate => candidate.Kind == MediaEntityKind.Episode)
+                .Select(candidate => new SearchEpisode(candidate.Title, candidate.Detail, candidate.Reference)).ToArray(),
+            local ? Providers.BbcSounds.BbcSoundsSearchMapper.MapSubscriptions(candidates) : [],
             Providers.BbcSounds.BbcSoundsSearchMapper.MapStations(candidates));
 
     private static SearchTrack MapTrack(SearchCandidateResult candidate) =>

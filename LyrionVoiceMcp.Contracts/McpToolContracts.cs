@@ -32,6 +32,10 @@ public sealed record SearchPlaylist(
     string BrowseRef,
     string PlayRef);
 
+public sealed record SearchProgramme(string Title, string? Description, string BrowseRef);
+
+public sealed record SearchEpisode(string Title, string? BroadcastDate, string PlayRef);
+
 public sealed record SearchResponse(
     string Guidance,
     SearchExactArtistMatch? ExactArtistMatch,
@@ -40,6 +44,8 @@ public sealed record SearchResponse(
     IReadOnlyList<SearchTrack> TopTracks,
     IReadOnlyList<SearchTrack> Tracks,
     IReadOnlyList<SearchPlaylist> Playlists,
+    IReadOnlyList<SearchProgramme> Programmes,
+    IReadOnlyList<SearchEpisode> Episodes,
     IReadOnlyList<SearchSubscribedProgramme> BbcSoundsSubscribed,
     IReadOnlyList<SearchBbcSoundsStation> BbcSoundsStations);
 

@@ -11,7 +11,8 @@ public sealed record ProviderSearchCandidate(
     ProviderBrowseTarget? BrowseTarget,
     ProviderMediaTarget? MediaTarget = null,
     string? Artist = null,
-    string? Album = null);
+    string? Album = null,
+    string? Detail = null);
 
 public sealed record ProviderSearchResult(
     IReadOnlyList<ProviderSearchCandidate> Candidates,
@@ -47,10 +48,32 @@ public interface IProviderBrowseSource
 
 public enum ProviderPlaybackCommand { Load, Add, Insert }
 
+public sealed record PreparedProviderMedia(ProviderMediaTarget Target, int ItemCount);
+
 public interface IProviderPlaybackSource
 {
     string ProviderId { get; }
     Task<int> GetPlayableItemCountAsync(ProviderMediaTarget target, CancellationToken cancellationToken);
+    // Return one entry per input in caller order. A null entry means that item is unavailable.
+    async Task<PreparedProviderMedia?[]> PrepareAsync(
+        string playerId, IReadOnlyList<ProviderMediaTarget> targets, CancellationToken cancellationToken)
+    {
+        return await Task.WhenAll(targets.Select(PrepareItemAsync));
+
+        async Task<PreparedProviderMedia?> PrepareItemAsync(ProviderMediaTarget target)
+        {
+            try
+            {
+                var count = await GetPlayableItemCountAsync(target, cancellationToken);
+                return count > 0 ? new PreparedProviderMedia(target, count) : null;
+            }
+            catch (LmsRequestException)
+            {
+                return null;
+            }
+        }
+    }
+
     Task SubmitAsync(string playerId, ProviderMediaTarget target,
         ProviderPlaybackCommand command, CancellationToken cancellationToken);
 }

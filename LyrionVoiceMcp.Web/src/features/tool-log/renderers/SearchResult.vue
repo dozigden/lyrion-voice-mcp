@@ -14,6 +14,8 @@ defineProps<{ result: ToolResults['search'] }>();
   <ResultSection title="Top tracks" :count="result.topTracks.length"><MediaList :items="result.topTracks" /></ResultSection>
   <ResultSection title="Tracks" :count="result.tracks.length"><MediaList :items="result.tracks" vertical /></ResultSection>
   <ResultSection v-if="result.playlists.length" title="Playlists" :count="result.playlists.length"><MediaList :items="result.playlists" /></ResultSection>
+  <ResultSection v-if="result.programmes.length" title="Programmes" :count="result.programmes.length"><MediaList :items="result.programmes" /></ResultSection>
+  <ResultSection v-if="result.episodes.length" title="Episodes" :count="result.episodes.length"><MediaList :items="result.episodes" /></ResultSection>
   <template v-for="group in providerSearchGroups(result)" :key="group.title">
     <ResultSection v-if="group.items.length" :title="group.title" :count="group.items.length"><MediaList :items="group.items" /></ResultSection>
   </template>

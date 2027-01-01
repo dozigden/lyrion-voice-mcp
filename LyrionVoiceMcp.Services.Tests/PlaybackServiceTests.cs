@@ -566,7 +566,7 @@ public sealed class PlaybackServiceTests
     }
 
     [Fact]
-    public async Task MissingPlayerShouldFailBeforePowerOrQueueMutation()
+    public async Task MissingPlayerShouldFailBeforeCheckingMediaOrChangingPlayerState()
     {
         // Arrange
         var codecs = new ReferenceCodecTestContext();
@@ -589,7 +589,7 @@ public sealed class PlaybackServiceTests
         // Assert
         var rejection = Assert.IsType<PlaybackRejected>(outcome);
         Assert.Equal(PlaybackRejectionReason.PlayerNotFound, rejection.Reason);
-        Assert.Equal(["check:Track:63"], playbackClient.Operations);
+        Assert.Empty(playbackClient.Operations);
     }
 
     [Fact]

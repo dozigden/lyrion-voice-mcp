@@ -14,6 +14,15 @@ describe('recorded MCP tool presentation', () => {
     expect(headings[0]!.text()).not.toBe('Other');
     expect(headings.at(-1)!.text()).toBe('Other');
   });
+  it('renders provider programmes and episodes with their descriptions and dates', () => {
+    const result = { ...results.search,
+      programmes: [{ title: 'The Glass Harbour', description: 'Stories from a fictional port', browseRef: 'programme-fiction' }],
+      episodes: [{ title: 'The First Ferry', broadcastDate: '12 May 2025', playRef: 'episode-fiction' }] };
+    const wrapper = mount(ToolCallDetail, { props: { call: call('search', 'provider-search', result) } });
+    expect(wrapper.text()).toContain('Stories from a fictional port');
+    expect(wrapper.text()).toContain('12 May 2025');
+    expect(wrapper.text()).toContain('episode-fiction');
+  });
   it('renders subscribed programme results alongside music without live lookups', () => {
     const result = { ...results.search,
       bbcSoundsSubscribed: [{ title: 'The Mira Vale Show', browseRef: 'programme-fiction' }],

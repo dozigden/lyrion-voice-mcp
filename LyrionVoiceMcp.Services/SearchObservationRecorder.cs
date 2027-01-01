@@ -243,4 +243,5 @@ internal sealed record SearchCandidateOccurrence(
     bool IsExactArtistMatch = false,
     string? MatchSignal = null,
     LyrionVoiceMcp.Abstractions.Providers.ProviderBrowseTarget? ProviderBrowseTarget = null,
-    LyrionVoiceMcp.Abstractions.Providers.ProviderMediaTarget? ProviderMediaTarget = null);
+    LyrionVoiceMcp.Abstractions.Providers.ProviderMediaTarget? ProviderMediaTarget = null,
+    string? Detail = null);

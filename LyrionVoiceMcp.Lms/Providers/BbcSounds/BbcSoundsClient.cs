@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LyrionVoiceMcp.Lms.Providers.BbcSounds;
 
-internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJsonRpcClient rpc) : IBbcSoundsClient, IOnlineProvider
+internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJsonRpcClient rpc) : IBbcSoundsClient, IExplicitSearchSource
 {
     private readonly LmsProviderQueue queue = new(rpc, "BBC Sounds", AudioIdentity);
 
@@ -78,12 +78,15 @@ internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJson
         return shows;
     }
 
-    public async Task<BbcEpisodePage> BrowseEpisodesAsync(string showId, int offset, CancellationToken cancellationToken)
+    public async Task<BbcEpisodePage> BrowseEpisodesAsync(BbcBrowseTarget location, CancellationToken cancellationToken)
     {
-        if (offset < 0 || offset > 10_000) throw BbcSoundsMenuClient.InvalidMenu();
+        var offset = location.Offset;
+        if (offset < 0 || offset > 10_000 || !Identifier().IsMatch(location.ShowId ?? string.Empty))
+            throw BbcSoundsMenuClient.InvalidMenu();
+        var player = await menus.SelectPlayerAsync(cancellationToken);
         var episodes = new List<BbcEpisode>();
         var skipped = 0;
-        await foreach (var episode in ReadEpisodesAsync(showId, cancellationToken))
+        await foreach (var episode in ReadEpisodesAsync(player, location, cancellationToken))
         {
             if (skipped++ < offset) continue;
             episodes.Add(episode);
@@ -255,41 +258,61 @@ internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJson
         return identity is null ? null : new BbcAudioTarget(BbcAudioKind.Episode, identity, url!, validationPath);
     }
 
-    private async IAsyncEnumerable<BbcEpisode> ReadEpisodesAsync(string showId,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+    private async IAsyncEnumerable<BbcEpisode> ReadEpisodesAsync(
+        string player, BbcBrowseTarget location, [EnumeratorCancellation] CancellationToken cancellationToken)
     {
-        var player = await menus.SelectPlayerAsync(cancellationToken);
-        var shows = await ReadShowsAsync(player, cancellationToken);
-        var show = shows.SingleOrDefault(x => x.Show.Id == showId)
-            ?? throw new LmsRequestException("The BBC Sounds show is no longer available in subscriptions.");
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        await foreach (var item in menus.ReadCollectionAsync(player, show.Path, cancellationToken))
+        var command = "bbcsounds";
+        string path;
+        if (location.Query is { } query)
         {
-            var title = BbcSoundsMenuClient.Title(item);
-            var url = BbcSoundsMenuClient.FavouriteUrl(item);
-            if (url is null || !AudioUrl().IsMatch(url))
-            {
-                if (BbcSoundsMenuClient.Text(item, "type") != "link") throw BbcSoundsMenuClient.InvalidMenu();
-                var detail = await menus.ReadMenuAsync(player, BbcSoundsMenuClient.BrowsePath(item), cancellationToken);
-                // Opening the episode reveals actions. Inspect only audio leaves;
-                // never navigate any links within an episode's action menu.
-                var audio = detail.FirstOrDefault(x => BbcSoundsMenuClient.Text(x, "type") == "audio"
-                    && AudioUrl().IsMatch(BbcSoundsMenuClient.FavouriteUrl(x) ?? string.Empty));
-                if (audio.ValueKind == JsonValueKind.Undefined) continue;
-                url = BbcSoundsMenuClient.FavouriteUrl(audio)!;
-            }
-            var match = AudioUrl().Match(url);
-            var id = match.Groups[2].Value;
-            if (!ids.Add(id)) throw BbcSoundsMenuClient.InvalidMenu();
-            if (string.IsNullOrWhiteSpace(title) || title.Length > 4096) throw BbcSoundsMenuClient.InvalidMenu();
-            yield return new BbcEpisode(id, title, url);
+            command = GlobalSearch;
+            var shows = await ReadSearchGroupAsync(player, query, "Search Shows", cancellationToken);
+            path = FindProgrammePath(shows, location.ShowId!);
         }
+        else
+        {
+            var shows = await ReadShowsAsync(player, cancellationToken);
+            var show = shows.SingleOrDefault(x => x.Show.Id == location.ShowId)
+                ?? throw new LmsRequestException("The BBC Sounds show is no longer available in subscriptions.");
+            path = show.Path;
+        }
+
+        var ids = new HashSet<string>(StringComparer.Ordinal);
+        await foreach (var item in menus.ReadCollectionAsync(player, path, cancellationToken, command))
+        {
+            var episode = await ReadEpisodeAsync(player, item, command, cancellationToken);
+            if (episode is null) continue;
+            if (!ids.Add(episode.Id)) throw BbcSoundsMenuClient.InvalidMenu();
+            yield return episode;
+        }
+    }
+
+    private async Task<BbcEpisode?> ReadEpisodeAsync(
+        string player, JsonElement item, string command, CancellationToken cancellationToken)
+    {
+        var url = BbcSoundsMenuClient.FavouriteUrl(item);
+        if (EpisodeAudioIdentity(url) is null)
+        {
+            if (BbcSoundsMenuClient.Text(item, "type") != "link") throw BbcSoundsMenuClient.InvalidMenu();
+            var path = BbcSoundsMenuClient.BrowsePath(item, command);
+            var detail = await menus.ReadMenuAsync(player, path, cancellationToken, command);
+            // Only audio leaves can supply an episode URL. Never follow account actions.
+            var audio = detail.Where(x => BbcSoundsMenuClient.Text(x, "type") == "audio"
+                && EpisodeAudioIdentity(BbcSoundsMenuClient.FavouriteUrl(x)) is not null).Take(2).ToArray();
+            if (audio.Length == 0) return null;
+            if (audio.Length != 1) throw BbcSoundsMenuClient.InvalidMenu();
+            url = BbcSoundsMenuClient.FavouriteUrl(audio[0]);
+        }
+        var title = BbcSoundsMenuClient.Title(item);
+        if (title.Length is 0 or > 4096) throw BbcSoundsMenuClient.InvalidMenu();
+        return new BbcEpisode(EpisodeAudioIdentity(url)!, title, url!);
     }
 
     public async Task<bool> IsAvailableAsync(BbcEpisodeTarget target, CancellationToken cancellationToken)
     {
         if (!ValidTarget(target)) return false;
-        return await ResolveAsync(target, cancellationToken) is not null;
+        var player = await menus.SelectPlayerAsync(cancellationToken);
+        return (await PrepareEpisodesAsync(player, [target], cancellationToken)).ContainsKey(target);
     }
 
     public async Task<bool> IsAvailableAsync(BbcAudioTarget target, CancellationToken cancellationToken)
@@ -307,22 +330,23 @@ internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJson
             .Any(url => AudioIdentity(url) == AudioIdentity(target.AudioUrl));
     }
 
-    private async Task<BbcEpisode?> ResolveAsync(BbcEpisodeTarget target, CancellationToken cancellationToken)
-    {
-        await foreach (var episode in ReadEpisodesAsync(target.ShowId, cancellationToken))
-        {
-            if (episode.Id == target.EpisodeId) return episode;
-        }
-        return null;
-    }
-
     public async Task SubmitAsync(string playerId, BbcEpisodeTarget target,
         ProviderPlaybackCommand command, CancellationToken cancellationToken)
     {
         if (!ValidTarget(target)) throw new LmsRequestException("The BBC Sounds audio reference is invalid.");
-        var episode = await ResolveAsync(target, cancellationToken)
-            ?? throw new LmsRequestException("The BBC Sounds episode is no longer available.");
-        await queue.SubmitAsync(playerId, episode.AudioUrl, AudioIdentity(episode.AudioUrl)!, command, cancellationToken);
+        var prepared = await PrepareEpisodesAsync(playerId, [target], cancellationToken);
+        if (!prepared.TryGetValue(target, out var episode))
+            throw new LmsRequestException("The BBC Sounds episode is no longer available.");
+        await SubmitAsync(playerId, episode, command, cancellationToken);
+    }
+
+    public Task SubmitAsync(string playerId, BbcPreparedEpisode target,
+        ProviderPlaybackCommand command, CancellationToken cancellationToken)
+    {
+        if (playerId != target.PlayerId || string.IsNullOrWhiteSpace(target.EpisodeId)
+            || EpisodeAudioIdentity(target.AudioUrl) != target.EpisodeId)
+            throw new LmsRequestException("The BBC Sounds audio reference is invalid.");
+        return queue.SubmitAsync(playerId, target.AudioUrl, AudioIdentity(target.AudioUrl)!, command, cancellationToken);
     }
 
     public async Task SubmitAsync(string playerId, BbcAudioTarget target,
@@ -333,7 +357,8 @@ internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJson
         await queue.SubmitAsync(playerId, target.AudioUrl, AudioIdentity(target.AudioUrl)!, command, cancellationToken);
     }
 
-    private static bool ValidTarget(BbcEpisodeTarget target) => Identifier().IsMatch(target.ShowId)
+    private static bool ValidTarget(BbcEpisodeTarget target) =>
+        (target.ShowId is not null ? Identifier().IsMatch(target.ShowId) : !string.IsNullOrWhiteSpace(target.Query))
         && EpisodeAudioIdentity(target.AudioUrl) == target.EpisodeId;
     private static bool ValidTarget(BbcAudioTarget target) => Enum.IsDefined(target.Kind)
         && !string.IsNullOrWhiteSpace(target.Id)
@@ -386,7 +411,7 @@ internal static class BbcSoundsLmsRegistration
     {
         services.AddTransient<BbcSoundsMenuClient>();
         services.AddTransient<IBbcSoundsClient, BbcSoundsClient>();
-        services.AddTransient<IOnlineProvider, BbcSoundsClient>();
+        services.AddTransient<IExplicitSearchSource, BbcSoundsClient>();
         return services;
     }
 }

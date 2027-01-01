@@ -13,7 +13,7 @@ public sealed class PlaybackService(
     ILogger<PlaybackService> logger,
     IEnumerable<LyrionVoiceMcp.Abstractions.Providers.IProviderPlaybackSource>? providers = null) : IPlaybackService
 {
-    private readonly ILmsPlaybackClient playback = new Providers.MediaPlaybackRouter(lmsPlaybackClient, providers ?? []);
+    private readonly Providers.MediaPlaybackRouter playback = new(lmsPlaybackClient, providers ?? []);
 
     public async Task<PlaybackOutcome> PlayAsync(
         string playerSelector,
@@ -56,15 +56,8 @@ public sealed class PlaybackService(
             return NoUsableItems(references.Count, skippedItems);
         }
 
-        var playersTask = lmsPlayerClient.GetPlayersAsync(cancellationToken);
-        var playableItemsTask = Task.WhenAll(preparedItems.Select(item =>
-            playback.GetPlayableItemCountAsync(
-                item.Value.Media,
-                cancellationToken)));
-        await Task.WhenAll(playersTask, playableItemsTask);
-
         var playerOutcome = playerSelectorResolver.Resolve(
-            await playersTask,
+            await lmsPlayerClient.GetPlayersAsync(cancellationToken),
             playerSelector);
         if (playerOutcome is PlayerSelectorRejected rejectedPlayer)
         {
@@ -75,12 +68,13 @@ public sealed class PlaybackService(
 
         var player = ((PlayerSelectorResolved)playerOutcome).Player;
 
-        var playableCounts = await playableItemsTask;
+        var prepared = await playback.PrepareAsync(player.Id,
+            preparedItems.Select(item => item.Value.Media).ToArray(), cancellationToken);
         var playableItems = new List<PreparedItem>(preparedItems.Count);
         for (var index = 0; index < preparedItems.Count; index++)
         {
             var item = preparedItems[index];
-            if (playableCounts[index] == 0)
+            if (prepared[index] is not { } playable)
             {
                 skippedItems.Add(SkippedItem(
                     item.Index,
@@ -89,7 +83,7 @@ public sealed class PlaybackService(
                 continue;
             }
 
-            playableItems.Add(item);
+            playableItems.Add(item with { Value = item.Value with { Media = playable.Media } });
         }
 
         if (playableItems.Count == 0)

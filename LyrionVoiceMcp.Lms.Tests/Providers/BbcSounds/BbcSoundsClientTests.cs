@@ -59,7 +59,7 @@ public sealed class BbcSoundsClientTests
     public async Task BrowseShouldFlattenAudioWithoutFollowingAccountActions()
     {
         using var fixture = new Fixture();
-        var page = await fixture.Client.BrowseEpisodesAsync("showa", 0, TestContext.Current.CancellationToken);
+        var page = await fixture.Client.BrowseEpisodesAsync(new BbcBrowseTarget("showa"), TestContext.Current.CancellationToken);
         Assert.Equal(new BbcEpisode("episodea", "Fictional episode", "sounds://_versiona_episodea"), Assert.Single(page.Episodes));
         Assert.Null(page.NextOffset);
         Assert.DoesNotContain(fixture.Commands, x => x.Contains("item_id:account-action") || x[0] == "playlist");
@@ -282,9 +282,104 @@ public sealed class BbcSoundsClientTests
         Assert.DoesNotContain(fixture.Commands, x => x[0] == "playlist");
     }
 
+    [Fact]
+    public async Task SearchShouldReopenAnUnsubscribedShowAndDistinguishIdenticallyNamedEpisodes()
+    {
+        using var fixture = new Fixture();
+        var token = TestContext.Current.CancellationToken;
+        var results = await fixture.Client.SearchAsync("Paper Harbour", token);
+
+        var show = Assert.IsType<BbcBrowseTarget>(results[0].BrowseTarget);
+        Assert.Equal("Fictional daily stories", results[0].Detail);
+        var episodes = results.Skip(1).ToArray();
+        Assert.Equal(["episodea", "episodeb"], episodes.Select(x => x.Identity.Id));
+        Assert.All(episodes, item => Assert.Equal("12 May 2025", item.Detail));
+        Assert.DoesNotContain(fixture.Commands, cmd => cmd[0] == "playlist");
+
+        var page = await fixture.Client.BrowseEpisodesAsync(show, token);
+        Assert.Equal("episodeb", Assert.Single(page.Episodes).Id);
+        var target = Assert.IsType<BbcEpisodeTarget>(episodes[1].MediaTarget);
+        await fixture.Client.SubmitAsync("fiction-player", target, ProviderPlaybackCommand.Add, token);
+        Assert.Equal("sounds://_versionb_episodeb?offset=12", Assert.Single(fixture.Queue));
+        Assert.DoesNotContain(fixture.Commands, cmd => cmd[0] == "bbcsounds"
+            || cmd.Any(arg => arg.Contains("account-action") || arg.Contains("touchToPlay")));
+    }
+
+    [Fact]
+    public async Task PlaybackShouldResolveTenSelectionsOnceAndSubmitFreshUrlsInCallerOrder()
+    {
+        using var fixture = new Fixture { TenEpisodes = true };
+        var token = TestContext.Current.CancellationToken;
+        var targets = Enumerable.Range(1, 10).Select(i =>
+            new BbcEpisodeTarget(null, $"episode{i}", $"sounds://_old_episode{i}", "Fiction")).Reverse().ToArray();
+
+        var prepared = await fixture.Client.PrepareEpisodesAsync("fiction-player", targets, token);
+        foreach (var target in targets)
+            await fixture.Client.SubmitAsync("fiction-player", prepared[target], ProviderPlaybackCommand.Add, token);
+
+        Assert.Single(fixture.Commands, cmd => cmd.Contains("search:Fiction"));
+        Assert.Equal(10, fixture.Commands.Count(cmd => cmd.Any(arg => arg.StartsWith("item_id:search1.episode-", StringComparison.Ordinal))));
+        Assert.Equal(Enumerable.Range(1, 10).Reverse().Select(i => $"sounds://_fresh_episode{i}"), fixture.Queue);
+        Assert.DoesNotContain(fixture.Commands, cmd => cmd[0] == "players");
+    }
+
+    [Fact]
+    public async Task FailedEpisodeMenuShouldOnlyExcludeThatEpisodeAndAllowRetryOnNextRequest()
+    {
+        using var fixture = new Fixture { FailFirstEpisode = true };
+        var token = TestContext.Current.CancellationToken;
+        var first = new BbcEpisodeTarget(null, "episodea", "sounds://_versiona_episodea", "Fiction");
+        var second = new BbcEpisodeTarget(null, "episodeb", "sounds://_versionb_episodeb", "Fiction");
+
+        var prepared = await fixture.Client.PrepareEpisodesAsync("fiction-player", [first, second], token);
+        var retry = await fixture.Client.PrepareEpisodesAsync("fiction-player", [first, second], token);
+
+        Assert.False(prepared.ContainsKey(first));
+        Assert.Equal("sounds://_versionb_episodeb?offset=12", prepared[second].AudioUrl);
+        Assert.Equal(2, retry.Count);
+        Assert.Equal(2, fixture.Commands.Count(cmd => cmd.Contains("search:Fiction")));
+        Assert.Empty(fixture.Queue);
+    }
+
+    [Fact]
+    public async Task PreparedEpisodeShouldOnlyBeSubmittedToTheVerifiedPlayer()
+    {
+        using var fixture = new Fixture();
+        var token = TestContext.Current.CancellationToken;
+        var target = new BbcEpisodeTarget(null, "episodea", "sounds://_versiona_episodea", "Fiction");
+        var prepared = await fixture.Client.PrepareEpisodesAsync("fiction-player", [target], token);
+
+        await Assert.ThrowsAsync<LmsRequestException>(() => fixture.Client.SubmitAsync(
+            "different-player", prepared[target], ProviderPlaybackCommand.Load, token));
+
+        Assert.Empty(fixture.Queue);
+    }
+
+    [Fact]
+    public async Task SearchShouldIgnoreEmptyMenuPlaceholders()
+    {
+        using var fixture = new Fixture { EmptySearch = true };
+        Assert.Empty(await fixture.Client.SearchAsync("Fiction", TestContext.Current.CancellationToken));
+    }
+
+    [Fact]
+    public async Task MissingSearchEpisodeShouldFailBeforeChangingTheQueue()
+    {
+        using var fixture = new Fixture();
+        var target = new BbcEpisodeTarget(null, "missing", "sounds://_versiona_missing", "Fiction");
+        await Assert.ThrowsAsync<LmsRequestException>(() => fixture.Client.SubmitAsync(
+            "fiction-player", target, ProviderPlaybackCommand.Load, TestContext.Current.CancellationToken));
+        Assert.Empty(fixture.Queue);
+        Assert.DoesNotContain(fixture.Commands, cmd => cmd[0] == "playlist");
+    }
+
     private sealed class Fixture : HttpMessageHandler
     {
         public bool Installed { get; init; } = true;
+        public bool EmptySearch { get; init; }
+        public bool TenEpisodes { get; init; }
+        public bool FailFirstEpisode { get; init; }
+        private int searchNumber;
         public int? DiscoveryCount { get; init; }
         public bool NoPlayer { get; init; }
         public bool DuplicateShow { get; init; }
@@ -316,7 +411,7 @@ public sealed class BbcSoundsClientTests
         {
             using var json = JsonDocument.Parse(await request.Content!.ReadAsStringAsync(cancellationToken));
             var cmd = json.RootElement.GetProperty("params")[1].EnumerateArray().Select(x => x.ToString()).ToArray();
-            Commands.Add(cmd);
+            lock (Commands) Commands.Add(cmd);
             object result;
             if (cmd[0] == "apps" && DiscoveryCount is { } discoveryCount)
                 result = new { count = discoveryCount, appss_loop = cmd[1] == "0" ? new[] { new { cmd = "fictional-app" } } : [] };
@@ -339,6 +434,36 @@ public sealed class BbcSoundsClientTests
                     else throw new InvalidOperationException("Unexpected mutation");
                 }
                 result = new { };
+            }
+            else if (cmd[0] == "globalsearch")
+            {
+                var path = cmd.FirstOrDefault(x => x.StartsWith("item_id:", StringComparison.Ordinal))?[8..];
+                if (path is null) searchNumber++;
+                var prefix = $"search{searchNumber}.";
+                if (FailFirstEpisode && path == "search1.a")
+                    return new HttpResponseMessage(HttpStatusCode.ServiceUnavailable);
+                object[] items = path switch
+                {
+                    null => [SearchLink("BBC Sounds", prefix + "provider")],
+                    _ when path == prefix + "provider" => [SearchLink("Search Shows", prefix + "shows"),
+                        SearchLink("Search Episodes", prefix + "episodes")],
+                    _ when EmptySearch => [new { type = "text", text = "Empty" }],
+                    _ when path == prefix + "shows" => [new { text = "Paper Harbour\nFictional daily stories",
+                        type = "link", presetParams = new { favorites_url = "soundslist://_CONTAINER_showb" },
+                        @params = new { item_id = prefix + "show", isContextMenu = 1 } }],
+                    _ when TenEpisodes && path == prefix + "episodes" => Enumerable.Range(1, 10)
+                        .Select(i => SearchLink($"Fictional episode {i}", prefix + $"episode-{i}")).ToArray(),
+                    _ when path?.StartsWith(prefix + "episode-", StringComparison.Ordinal) == true =>
+                        [Audio("Play", $"sounds://_fresh_episode{path.Split('-')[1]}")],
+                    _ when path == prefix + "episodes" => [SearchLink("Paper Harbour - The Ferry\n12 May 2025", prefix + "a"),
+                        SearchLink("Paper Harbour - The Ferry\n12 May 2025", prefix + "b")],
+                    _ when path == prefix + "show" => [SearchLink("The Ferry", prefix + "b")],
+                    _ when path == prefix + "a" => [Audio("Play", "sounds://_versiona_episodea")],
+                    _ when path == prefix + "b" => [Audio("Play", "sounds://_versionb_episodeb?offset=12"),
+                        SearchLink("Subscribe", "account-action")],
+                    _ => throw new InvalidOperationException("Unexpected or stale search path")
+                };
+                result = new { count = items.Length, item_loop = items };
             }
             else if (cmd[0] == "bbcsounds")
             {
@@ -385,6 +510,12 @@ public sealed class BbcSoundsClientTests
             else throw new InvalidOperationException("Unexpected command");
             return new HttpResponseMessage(HttpStatusCode.OK) { Content = new StringContent(JsonSerializer.Serialize(new { result }), Encoding.UTF8, "application/json") };
         }
+        private static object SearchLink(string title, string path) => new
+        {
+            text = title, type = "link",
+            actions = new { go = new { cmd = new[] { "globalsearch", "items" }, @params = new { item_id = path } } }
+        };
+
         private static object Link(string title, string path) => new { text = title, type = "link", actions = new { go = new { cmd = new[] { "bbcsounds", "items" }, @params = new { item_id = path } } } };
         private static object Audio(string title, string url) => new { text = title, type = "audio", presetParams = new { favorites_url = url } };
         private static object Show(string id, string title) => new { text = title, type = "link",

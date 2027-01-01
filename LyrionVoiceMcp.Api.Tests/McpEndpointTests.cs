@@ -62,6 +62,9 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         await using var configuredFactory = isolated.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
             services.RemoveAll<IExplicitSearchSource>();
+            var bbc = new TestCatalogue("bbc-sounds", "BBC Sounds", ProviderConfigurationStatus.NotInstalled);
+            bbc.Release.SetResult();
+            services.AddSingleton<IExplicitSearchSource>(bbc);
             services.AddSingleton<IExplicitSearchSource>(qobuz);
             services.AddSingleton<IExplicitSearchSource>(other);
         }));
@@ -275,6 +278,8 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
             .GetProperty("topTracks")
             .GetProperty("items");
         var searchOutput = searchTool.GetProperty("outputSchema");
+        Assert.Contains(searchOutput.GetProperty("required").EnumerateArray(), property => property.GetString() == "programmes");
+        Assert.Contains(searchOutput.GetProperty("required").EnumerateArray(), property => property.GetString() == "episodes");
         Assert.Contains(searchOutput.GetProperty("required").EnumerateArray(), property => property.GetString() == "bbcSoundsSubscribed");
         var programmeSchema = searchOutput.GetProperty("properties").GetProperty("bbcSoundsSubscribed").GetProperty("items");
         Assert.True(programmeSchema.GetProperty("properties").TryGetProperty("browseRef", out _));
@@ -519,6 +524,8 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
             .GetProperty("result")
             .GetProperty("structuredContent");
         Assert.Equal(JsonValueKind.Null, structuredContent.GetProperty("exactArtistMatch").ValueKind);
+        Assert.Empty(structuredContent.GetProperty("programmes").EnumerateArray());
+        Assert.Empty(structuredContent.GetProperty("episodes").EnumerateArray());
         Assert.Empty(structuredContent.GetProperty("bbcSoundsSubscribed").EnumerateArray());
         var station = Assert.Single(structuredContent.GetProperty("bbcSoundsStations").EnumerateArray());
         Assert.Equal("Fictional Radio", station.GetProperty("name").GetString());
@@ -566,6 +573,32 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         Assert.Equal("succeeded", recorded!.Status);
         Assert.Contains("copper lines", recorded.ArgumentsJson, StringComparison.Ordinal);
         Assert.Contains("The Copper Lines", recorded.ResultJson, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task ExplicitSearchShouldReturnSharedProgrammeAndEpisodeGroups()
+    {
+        var outcome = new SearchSucceeded([
+            new("programme-fiction", MediaEntityKind.Programme, "Paper Harbour", null, null, ProviderId: "bbc-sounds"),
+            new("episode-fiction", MediaEntityKind.Episode, "The Ferry", null, null, ProviderId: "bbc-sounds", Detail: "12 May 2025")
+        ], [], ProviderDisplayName: "BBC Sounds");
+        await using var server = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<ISearchService>();
+            services.AddSingleton<ISearchService>(new CapturingSearchService(outcome));
+        }));
+        using var client = server.CreateClient();
+
+        var result = (await SearchProviderAsync(client, "bbc-sounds")).GetProperty("structuredContent");
+
+        var programme = Assert.Single(result.GetProperty("programmes").EnumerateArray());
+        Assert.Equal("programme-fiction", programme.GetProperty("browseRef").GetString());
+        Assert.Equal(JsonValueKind.Null, programme.GetProperty("description").ValueKind);
+        var episode = Assert.Single(result.GetProperty("episodes").EnumerateArray());
+        Assert.Equal("episode-fiction", episode.GetProperty("playRef").GetString());
+        Assert.Equal("12 May 2025", episode.GetProperty("broadcastDate").GetString());
+        Assert.Empty(result.GetProperty("bbcSoundsSubscribed").EnumerateArray());
+        Assert.Empty(result.GetProperty("bbcSoundsStations").EnumerateArray());
     }
 
     [Fact]
@@ -1513,7 +1546,7 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         }
     }
 
-    private sealed class CapturingSearchService : ISearchService
+    private sealed class CapturingSearchService(SearchOutcome? outcome = null) : ISearchService
     {
         public SearchCriteria? Criteria { get; private set; }
 
@@ -1528,7 +1561,7 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         {
             cancellationToken.ThrowIfCancellationRequested();
             Criteria = criteria;
-            return Task.FromResult<SearchOutcome>(new SearchSucceeded([], []));
+            return Task.FromResult(outcome ?? new SearchSucceeded([], []));
         }
     }
 

@@ -20,16 +20,17 @@ internal sealed partial class BbcSoundsMenuClient(LmsJsonRpcClient rpc)
         await discovery.FindConnectedPlayerAsync(cancellationToken)
             ?? throw new LmsRequestException("BBC Sounds browsing requires a connected LMS player.");
 
-    public async Task<IReadOnlyList<JsonElement>> ReadMenuAsync(string player, string? path, CancellationToken cancellationToken)
+    public async Task<IReadOnlyList<JsonElement>> ReadMenuAsync(
+        string player, string? path, CancellationToken cancellationToken, string command = "bbcsounds", string? search = null)
     {
         var result = new List<JsonElement>();
         int? expected = null;
         do
         {
-            object[] command = path is null
-                ? ["bbcsounds", "items", result.Count, PageSize, "menu:1"]
-                : ["bbcsounds", "items", result.Count, PageSize, "menu:1", $"item_id:{path}"];
-            var response = await rpc.SendAsync(player, command, cancellationToken);
+            var request = new List<object> { command, "items", result.Count, PageSize, "menu:1" };
+            if (path is not null) request.Add($"item_id:{path}");
+            if (search is not null) request.Add($"search:{search}");
+            var response = await rpc.SendAsync(player, request.ToArray(), cancellationToken);
             var count = ReadCount(response);
             if (expected is not null && expected != count) throw InvalidMenu();
             expected = count;
@@ -42,7 +43,7 @@ internal sealed partial class BbcSoundsMenuClient(LmsJsonRpcClient rpc)
     }
 
     public async IAsyncEnumerable<JsonElement> ReadCollectionAsync(string player, string path,
-        [EnumeratorCancellation] CancellationToken cancellationToken)
+        [EnumeratorCancellation] CancellationToken cancellationToken, string command = "bbcsounds")
     {
         var visited = new HashSet<string>(StringComparer.Ordinal);
         var total = 0;
@@ -51,7 +52,7 @@ internal sealed partial class BbcSoundsMenuClient(LmsJsonRpcClient rpc)
         while (true)
         {
             if (!visited.Add(path) || visited.Count > 500) throw InvalidMenu();
-            var items = await ReadMenuAsync(player, path, cancellationToken);
+            var items = await ReadMenuAsync(player, path, cancellationToken, command);
             Continuation? next = null;
             var page = new List<JsonElement>();
             foreach (var item in items)
@@ -60,7 +61,7 @@ internal sealed partial class BbcSoundsMenuClient(LmsJsonRpcClient rpc)
                 if (continuation.Success)
                 {
                     if (next is not null) throw InvalidMenu();
-                    next = new Continuation(BrowsePath(item),
+                    next = new Continuation(BrowsePath(item, command),
                         ReadPageNumber(continuation, "start"), ReadPageNumber(continuation, "end"),
                         ReadPageNumber(continuation, "total"));
                     continue;
@@ -95,13 +96,13 @@ internal sealed partial class BbcSoundsMenuClient(LmsJsonRpcClient rpc)
 
     private sealed record Continuation(string Path, int Start, int End, int Total);
 
-    public static string BrowsePath(JsonElement item)
+    public static string BrowsePath(JsonElement item, string command = "bbcsounds")
     {
         JsonElement parameters;
         if (item.TryGetProperty("actions", out var actions) && actions.TryGetProperty("go", out var go))
         {
             if (!go.TryGetProperty("cmd", out var cmd) || cmd.ValueKind != JsonValueKind.Array
-                || !cmd.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).SequenceEqual(new[] { "bbcsounds", "items" }))
+                || !cmd.EnumerateArray().Select(x => x.ValueKind == JsonValueKind.String ? x.GetString() : null).SequenceEqual(new[] { command, "items" }))
                 throw InvalidMenu();
             if (!go.TryGetProperty("params", out parameters)) throw InvalidMenu();
         }

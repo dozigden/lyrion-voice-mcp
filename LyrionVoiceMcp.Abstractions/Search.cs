@@ -370,7 +370,8 @@ public sealed record SearchCandidateResult(
     string? Artist,
     string? Album,
     int NativeRating = 0,
-    string? ProviderId = null);
+    string? ProviderId = null,
+    string? Detail = null);
 
 public sealed record ExactArtistMatchResult(
     string Name,

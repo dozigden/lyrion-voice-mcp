@@ -59,7 +59,7 @@ internal sealed class BbcSoundsBrowseSource(
         {
             return target switch
             {
-                BbcBrowseTarget location => await BrowseSubscriptionsAsync(location, correlationId, cancellationToken),
+                BbcBrowseTarget location => await BrowseProgrammesAsync(location, correlationId, cancellationToken),
                 BbcStationRootBrowseTarget location => BrowseStations(location, correlationId),
                 BbcStationBrowseTarget location => await BrowseStationAsync(location, correlationId, cancellationToken),
                 BbcStationMenuTarget location => await BrowseStationMenuAsync(location, correlationId, cancellationToken),
@@ -72,11 +72,13 @@ internal sealed class BbcSoundsBrowseSource(
         }
     }
 
-    private async Task<BrowseOutcome> BrowseSubscriptionsAsync(
+    private async Task<BrowseOutcome> BrowseProgrammesAsync(
         BbcBrowseTarget location, string? correlationId, CancellationToken cancellationToken)
     {
         if (location.Offset < 0)
             return new BrowseRejected(BrowseRejectionReason.InvalidReference, "The programme browse reference is invalid.");
+        if (location.Query is not null)
+            return await BrowseEpisodesAsync(location, correlationId, cancellationToken);
         if (!subscriptionIndex.Available)
             return new BrowseRejected(BrowseRejectionReason.BrowseUnavailable, "BBC Sounds subscriptions are unavailable.");
         if (location.ShowId is null)
@@ -91,17 +93,23 @@ internal sealed class BbcSoundsBrowseSource(
         var show = subscriptionIndex.Shows.SingleOrDefault(x => x.Id == location.ShowId);
         if (show is null)
             return new BrowseRejected(BrowseRejectionReason.BrowseUnavailable, "The show is no longer subscribed.");
-        var page = await client.BrowseEpisodesAsync(show.Id, location.Offset, cancellationToken);
+        return await BrowseEpisodesAsync(location with { Title = show.Title }, correlationId, cancellationToken);
+    }
+
+    private async Task<BrowseOutcome> BrowseEpisodesAsync(
+        BbcBrowseTarget location, string? correlationId, CancellationToken cancellationToken)
+    {
+        var page = await client.BrowseEpisodesAsync(location, cancellationToken);
         return new BrowseSucceeded(page.Episodes.Select(episode =>
         {
-            var metadata = new ReferenceDisplayMetadata(ReferenceDisplayKind.Episode, episode.Title, Album: show.Title);
+            var metadata = new ReferenceDisplayMetadata(ReferenceDisplayKind.Episode, episode.Title, Album: location.Title);
             var media = new PlayableMedia(new MediaIdentity(MediaEntityKind.Episode, episode.Id, ProviderId),
-                new BbcEpisodeTarget(show.Id, episode.Id, episode.AudioUrl));
+                new BbcEpisodeTarget(location.ShowId, episode.Id, episode.AudioUrl, location.Query));
             return new BrowseItemResult(references.Encode(new BrowseReferenceValue(
                 null, media, correlationId, metadata)), BrowseItemKind.Episode, episode.Title,
-                null, show.Title, false, true);
+                null, location.Title, false, true);
         }).ToArray(), page.NextOffset is { } next
-            ? Reference(location with { Offset = next }, correlationId, show.Title, true) : null);
+            ? Reference(location with { Offset = next }, correlationId, location.Title!, true) : null);
     }
 
     private BrowseOutcome BrowseStations(BbcStationRootBrowseTarget location, string? correlationId)
@@ -189,11 +197,37 @@ internal sealed class BbcSoundsPlaybackSource(IBbcSoundsClient client) : IProvid
             BbcAudioTarget audio when await client.IsAvailableAsync(audio, cancellationToken) => 1,
             _ => 0
         };
+    public async Task<PreparedProviderMedia?[]> PrepareAsync(
+        string playerId, IReadOnlyList<ProviderMediaTarget> targets, CancellationToken cancellationToken)
+    {
+        var episodes = targets.OfType<BbcEpisodeTarget>().ToArray();
+        var prepared = await client.PrepareEpisodesAsync(playerId, episodes, cancellationToken);
+        return await Task.WhenAll(targets.Select(PrepareItemAsync));
+
+        async Task<PreparedProviderMedia?> PrepareItemAsync(ProviderMediaTarget target)
+        {
+            if (target is BbcEpisodeTarget episode)
+                return prepared.TryGetValue(episode, out var verified) ? new PreparedProviderMedia(verified, 1) : null;
+
+            try
+            {
+                return await GetPlayableItemCountAsync(target, cancellationToken) > 0
+                    ? new PreparedProviderMedia(target, 1) : null;
+            }
+            catch (LmsRequestException)
+            {
+                return null;
+            }
+        }
+    }
+
     public Task SubmitAsync(string playerId, ProviderMediaTarget target,
         ProviderPlaybackCommand command, CancellationToken cancellationToken) =>
-        target is BbcEpisodeTarget episode
-            ? client.SubmitAsync(playerId, episode, command, cancellationToken)
-            : target is BbcAudioTarget audio
-                ? client.SubmitAsync(playerId, audio, command, cancellationToken)
-                : throw new LmsRequestException("The BBC Sounds audio reference is invalid.");
+        target switch
+        {
+            BbcPreparedEpisode prepared => client.SubmitAsync(playerId, prepared, command, cancellationToken),
+            BbcEpisodeTarget episode => client.SubmitAsync(playerId, episode, command, cancellationToken),
+            BbcAudioTarget audio => client.SubmitAsync(playerId, audio, command, cancellationToken),
+            _ => throw new LmsRequestException("The BBC Sounds audio reference is invalid.")
+        };
 }

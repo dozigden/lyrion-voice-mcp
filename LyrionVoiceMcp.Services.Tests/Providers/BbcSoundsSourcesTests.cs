@@ -2,11 +2,42 @@ using LyrionVoiceMcp.Abstractions;
 using LyrionVoiceMcp.Abstractions.Providers;
 using LyrionVoiceMcp.Abstractions.Providers.BbcSounds;
 using LyrionVoiceMcp.Services.Providers.BbcSounds;
+using Microsoft.Extensions.Logging.Abstractions;
 
 namespace LyrionVoiceMcp.Services.Tests.Providers;
 
 public sealed class BbcSoundsSourcesTests
 {
+    [Fact]
+    public async Task PlayAndQueueShouldEachPrepareOnceAndUseFreshUrlsInSubmissionOrder()
+    {
+        var references = new ReferenceCodecTestContext();
+        var client = new Client();
+        var source = new BbcSoundsPlaybackSource(client);
+        var selector = new PlayerSelectorResolver();
+        var play = new PlaybackService(client, client, selector, references.Resolver,
+            NullSearchObservationStore.Instance, TimeProvider.System, NullLogger<PlaybackService>.Instance, [source]);
+        var queue = new QueueManagementService(client, client, selector, references.Resolver,
+            NullSearchObservationStore.Instance, TimeProvider.System, NullLogger<QueueManagementService>.Instance, [source]);
+        var items = new[] { "first", "missing", "last" }.Select(id => references.Search.Encode(
+            new SearchResultReferenceValue(Guid.NewGuid().ToString("N"),
+                new MediaIdentity(MediaEntityKind.Episode, id, BbcSoundsProvider.Id),
+                ProviderMediaTarget: new BbcEpisodeTarget(null, id, $"sounds://_old_{id}", "Harbour")))).ToArray();
+        var token = TestContext.Current.CancellationToken;
+
+        var played = Assert.IsType<PlaybackSucceeded>(await play.PlayAsync("Quiet Room", items, token));
+        var queued = Assert.IsType<QueueManagementSucceeded>(await queue.ManageAsync(
+            "Quiet Room", QueueManagementCommand.InsertNext, items, token));
+
+        Assert.Equal(2, client.Preparations);
+        Assert.Equal(2, played.CompletedItemCount);
+        Assert.Equal(2, queued.CompletedItemCount);
+        Assert.Equal(2, Assert.Single(played.SkippedItems).Index);
+        Assert.Equal(2, Assert.Single(queued.SkippedItems).Index);
+        Assert.Equal(["Load:sounds://_fresh1_first", "Add:sounds://_fresh1_last",
+            "Insert:sounds://_fresh2_last", "Insert:sounds://_fresh2_first"], client.Submissions);
+    }
+
     [Fact]
     public void MusicFiltersAndNameFreeSearchShouldNotSearchSubscriptions()
     {
@@ -38,6 +69,26 @@ public sealed class BbcSoundsSourcesTests
         Assert.IsType<BbcEpisodeTarget>(resolved.Media.ProviderTarget);
         Assert.Equal(ReferenceDisplayKind.Episode, references.DisplayMetadata.Resolve(episode.Reference)!.Kind);
         Assert.Equal("The Mira Vale Show", episode.Album);
+    }
+
+    [Fact]
+    public async Task SearchedProgrammeShouldBrowseOutsideSubscriptionsAndRetainTheQueryForPlayback()
+    {
+        var references = new ReferenceCodecTestContext();
+        var source = new BbcSoundsBrowseSource(new Index(), new StationIndex(), new Client(), references.Browse);
+        var programme = new BbcBrowseTarget("showb", Query: "Harbour", Title: "Paper Harbour");
+        var correlation = Guid.NewGuid().ToString("N");
+
+        var page = Assert.IsType<BrowseSucceeded>(await source.BrowseAsync(programme, correlation,
+            TestContext.Current.CancellationToken));
+
+        var episode = Assert.Single(page.Items);
+        var resolved = references.Resolver.Resolve(episode.Reference)!;
+        var target = Assert.IsType<BbcEpisodeTarget>(resolved.Media.ProviderTarget);
+        Assert.Equal(programme.Query, target.Query);
+        Assert.Equal(programme.ShowId, target.ShowId);
+        Assert.Equal(programme.Title, episode.Album);
+        Assert.Equal(correlation, resolved.SearchCorrelationId);
     }
 
     [Fact]
@@ -93,19 +144,45 @@ public sealed class BbcSoundsSourcesTests
         public IReadOnlyList<BbcStationMatch> Search(string name, CancellationToken token) => SearchResult
             ? [new(Stations[0], "exact_normalised")] : [];
     }
-    private sealed class Client : IBbcSoundsClient
+    private sealed class Client : IBbcSoundsClient, ILmsPlaybackClient, ILmsPlayerClient
     {
+        public int Preparations { get; private set; }
+        public List<string> Submissions { get; } = [];
+        public Task<IReadOnlyList<LmsPlayerStatus>> GetPlayersAsync(CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<LmsPlayerStatus>>([new("room", "Quiet Room", true, PlayerPlaybackState.Stopped)]);
+        public Task<int> GetQueueCountAsync(string player, CancellationToken token) => Task.FromResult(Submissions.Count);
+        public Task<int> GetPlayableItemCountAsync(PlayableMedia media, CancellationToken token) => throw new NotSupportedException();
+        public Task PowerOnAsync(string player, CancellationToken token) => throw new NotSupportedException();
+        public Task LoadAsync(string player, PlayableMedia media, CancellationToken token) => throw new NotSupportedException();
+        public Task AddAsync(string player, PlayableMedia media, CancellationToken token) => throw new NotSupportedException();
+        public Task InsertAsync(string player, PlayableMedia media, CancellationToken token) => throw new NotSupportedException();
+        public Task ClearAsync(string player, CancellationToken token) => throw new NotSupportedException();
         public Task<BbcSubscriptions> ReadSubscriptionsAsync(CancellationToken token) => throw new NotSupportedException();
         public Task<BbcStations> ReadStationsAsync(CancellationToken token) => throw new NotSupportedException();
-        public Task<BbcEpisodePage> BrowseEpisodesAsync(string id, int offset, CancellationToken token) =>
+        public Task<BbcEpisodePage> BrowseEpisodesAsync(BbcBrowseTarget location, CancellationToken token) =>
             Task.FromResult(new BbcEpisodePage([new("episodea", "Fictional episode", "sounds://_versiona_episodea")], null));
         public Task<IReadOnlyList<BbcStationMenuItem>> BrowseStationAsync(string id, CancellationToken token) =>
             throw new NotSupportedException();
         public Task<IReadOnlyList<BbcStationMenuItem>> BrowseStationMenuAsync(BbcStationMenuTarget target, CancellationToken token) =>
             throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<BbcEpisodeTarget, BbcPreparedEpisode>> PrepareEpisodesAsync(
+            string playerId, IReadOnlyList<BbcEpisodeTarget> targets, CancellationToken token)
+        {
+            Assert.Equal("room", playerId);
+            Preparations++;
+            return Task.FromResult<IReadOnlyDictionary<BbcEpisodeTarget, BbcPreparedEpisode>>(
+                targets.Where(target => target.EpisodeId != "missing").ToDictionary(target => target,
+                    target => new BbcPreparedEpisode(playerId, target.EpisodeId, $"sounds://_fresh{Preparations}_{target.EpisodeId}")));
+        }
         public Task<bool> IsAvailableAsync(BbcEpisodeTarget target, CancellationToken token) => Task.FromResult(true);
         public Task<bool> IsAvailableAsync(BbcAudioTarget target, CancellationToken token) => Task.FromResult(true);
         public Task SubmitAsync(string player, BbcEpisodeTarget target, ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
+        public Task SubmitAsync(string player, BbcPreparedEpisode target, ProviderPlaybackCommand command, CancellationToken token)
+        {
+            Assert.Equal(target.PlayerId, player);
+            Submissions.Add($"{command}:{target.AudioUrl}");
+            return Task.CompletedTask;
+        }
         public Task SubmitAsync(string player, BbcAudioTarget target, ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
     }
 }

@@ -845,7 +845,7 @@ internal sealed partial class SearchService(
             var matches = await source.SearchAsync(query, cancellationToken);
             var candidates = matches.Select((match, i) => new SearchCandidateOccurrence(i + 1, Guid.NewGuid().ToString("N"),
                 match.Identity, match.Title, match.Artist, match.Album, MatchSignal: match.MatchSignal,
-                ProviderBrowseTarget: match.BrowseTarget, ProviderMediaTarget: match.MediaTarget)).ToArray();
+                ProviderBrowseTarget: match.BrowseTarget, ProviderMediaTarget: match.MediaTarget, Detail: match.Detail)).ToArray();
             var request = CatalogueRequest(source.ProviderId, "search", LmsSearchRequestStatus.Completed, null, watch.ElapsedMilliseconds, candidates.Length);
             await observationRecorder.RecordCompletedAsync(observation, [request], null, candidates, watch.ElapsedMilliseconds, cancellationToken);
             return new SearchSucceeded(candidates.Select(ToResult).ToArray(), [], ProviderDisplayName: provider.DisplayName);
@@ -901,7 +901,8 @@ internal sealed partial class SearchService(
             candidate.Artist,
             candidate.Album,
             candidate.NativeRating,
-            candidate.Identity.ProviderId);
+            candidate.Identity.ProviderId,
+            candidate.Detail);
 
     private ExactArtistMatchResult ToExactArtistMatch(
         SearchCandidateOccurrence candidate,

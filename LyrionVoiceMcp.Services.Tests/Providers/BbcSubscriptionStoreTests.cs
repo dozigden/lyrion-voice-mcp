@@ -117,12 +117,15 @@ public sealed class BbcSubscriptionStoreTests : IDisposable
     {
         public Task<BbcSubscriptions> ReadSubscriptionsAsync(CancellationToken token) => throw new LmsRequestException("Fictional upstream failure.");
         public Task<BbcStations> ReadStationsAsync(CancellationToken token) => throw new NotSupportedException();
-        public Task<BbcEpisodePage> BrowseEpisodesAsync(string id, int offset, CancellationToken token) => throw new NotSupportedException();
+        public Task<BbcEpisodePage> BrowseEpisodesAsync(BbcBrowseTarget location, CancellationToken token) => throw new NotSupportedException();
         public Task<IReadOnlyList<BbcStationMenuItem>> BrowseStationAsync(string id, CancellationToken token) => throw new NotSupportedException();
         public Task<IReadOnlyList<BbcStationMenuItem>> BrowseStationMenuAsync(BbcStationMenuTarget target, CancellationToken token) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<BbcEpisodeTarget, BbcPreparedEpisode>> PrepareEpisodesAsync(
+            string playerId, IReadOnlyList<BbcEpisodeTarget> targets, CancellationToken token) => throw new NotSupportedException();
         public Task<bool> IsAvailableAsync(BbcEpisodeTarget target, CancellationToken token) => throw new NotSupportedException();
         public Task<bool> IsAvailableAsync(BbcAudioTarget target, CancellationToken token) => throw new NotSupportedException();
         public Task SubmitAsync(string player, BbcEpisodeTarget target, LyrionVoiceMcp.Abstractions.Providers.ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
+        public Task SubmitAsync(string player, BbcPreparedEpisode target, LyrionVoiceMcp.Abstractions.Providers.ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
         public Task SubmitAsync(string player, BbcAudioTarget target, LyrionVoiceMcp.Abstractions.Providers.ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
     }
     private sealed class StubStationIndex(BbcStations? snapshot = null) : IBbcStationIndex
@@ -139,12 +142,15 @@ public sealed class BbcSubscriptionStoreTests : IDisposable
             Task.FromResult(new BbcSubscriptions(true, [new("second", "The Orchard Hour")]));
         public Task<BbcStations> ReadStationsAsync(CancellationToken token) =>
             throw new LmsRequestException("Fictional station discovery failure.");
-        public Task<BbcEpisodePage> BrowseEpisodesAsync(string id, int offset, CancellationToken token) => throw new NotSupportedException();
+        public Task<BbcEpisodePage> BrowseEpisodesAsync(BbcBrowseTarget location, CancellationToken token) => throw new NotSupportedException();
         public Task<IReadOnlyList<BbcStationMenuItem>> BrowseStationAsync(string id, CancellationToken token) => throw new NotSupportedException();
         public Task<IReadOnlyList<BbcStationMenuItem>> BrowseStationMenuAsync(BbcStationMenuTarget target, CancellationToken token) => throw new NotSupportedException();
+        public Task<IReadOnlyDictionary<BbcEpisodeTarget, BbcPreparedEpisode>> PrepareEpisodesAsync(
+            string playerId, IReadOnlyList<BbcEpisodeTarget> targets, CancellationToken token) => throw new NotSupportedException();
         public Task<bool> IsAvailableAsync(BbcEpisodeTarget target, CancellationToken token) => throw new NotSupportedException();
         public Task<bool> IsAvailableAsync(BbcAudioTarget target, CancellationToken token) => throw new NotSupportedException();
         public Task SubmitAsync(string player, BbcEpisodeTarget target, LyrionVoiceMcp.Abstractions.Providers.ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
+        public Task SubmitAsync(string player, BbcPreparedEpisode target, LyrionVoiceMcp.Abstractions.Providers.ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
         public Task SubmitAsync(string player, BbcAudioTarget target, LyrionVoiceMcp.Abstractions.Providers.ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
     }
     private sealed class Log : IJobLogWriter

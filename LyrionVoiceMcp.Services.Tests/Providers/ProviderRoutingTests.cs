@@ -15,12 +15,32 @@ public sealed class ProviderRoutingTests
         var router = new MediaPlaybackRouter(local, [provider]);
         var remote = new PlayableMedia(new MediaIdentity(MediaEntityKind.Episode, "episode", "fiction"), new FictionalTarget());
 
-        Assert.Equal(1, await router.GetPlayableItemCountAsync(remote, TestContext.Current.CancellationToken));
-        await router.AddAsync("room", remote, TestContext.Current.CancellationToken);
+        var prepared = Assert.Single(await router.PrepareAsync("room", [remote], TestContext.Current.CancellationToken));
+        Assert.Equal(2, prepared!.ItemCount);
+        await router.AddAsync("room", prepared.Media, TestContext.Current.CancellationToken);
         await router.InsertAsync("room", new PlayableMedia(new MediaIdentity(MediaEntityKind.Track, "local")), TestContext.Current.CancellationToken);
 
         Assert.Equal(new[] { ProviderPlaybackCommand.Add }, provider.Commands);
         Assert.Equal(new[] { "insert" }, local.Commands);
+    }
+
+    [Fact]
+    public async Task BatchPreparationShouldPreserveOrderAndUseTheVerifiedTargets()
+    {
+        var local = new LocalPlayback();
+        var provider = new FictionalPlayback();
+        var router = new MediaPlaybackRouter(local, [provider]);
+        var remote = new PlayableMedia(new MediaIdentity(MediaEntityKind.Episode, "episode", "fiction"), new FictionalTarget());
+        var track = new PlayableMedia(new MediaIdentity(MediaEntityKind.Track, "local"));
+        var token = TestContext.Current.CancellationToken;
+
+        var results = await router.PrepareAsync("room", [remote, track, remote], token);
+
+        Assert.Equal(1, provider.Preparations);
+        Assert.Equal([2, 1, 2], results.Select(item => item!.ItemCount));
+        Assert.Same(track, results[1]!.Media);
+        Assert.Same(provider.Verified, results[0]!.Media.ProviderTarget);
+        Assert.Same(provider.Verified, results[2]!.Media.ProviderTarget);
     }
 
     [Fact]
@@ -77,6 +97,15 @@ public sealed class ProviderRoutingTests
     {
         public string ProviderId => "fiction";
         public List<ProviderPlaybackCommand> Commands { get; } = [];
+        public FictionalTarget Verified { get; } = new();
+        public int Preparations { get; private set; }
+        public Task<PreparedProviderMedia?[]> PrepareAsync(
+            string playerId, IReadOnlyList<ProviderMediaTarget> targets, CancellationToken token)
+        {
+            Assert.Equal("room", playerId);
+            Preparations++;
+            return Task.FromResult(targets.Select(_ => (PreparedProviderMedia?)new PreparedProviderMedia(Verified, 2)).ToArray());
+        }
         public Task<int> GetPlayableItemCountAsync(ProviderMediaTarget target, CancellationToken token) => Task.FromResult(1);
         public Task SubmitAsync(string player, ProviderMediaTarget target, ProviderPlaybackCommand command, CancellationToken token)
         { Commands.Add(command); return Task.CompletedTask; }

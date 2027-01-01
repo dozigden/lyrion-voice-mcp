@@ -13,7 +13,7 @@ public sealed class QueueManagementService(
     ILogger<QueueManagementService> logger,
     IEnumerable<LyrionVoiceMcp.Abstractions.Providers.IProviderPlaybackSource>? providers = null) : IQueueManagementService
 {
-    private readonly ILmsPlaybackClient playback = new Providers.MediaPlaybackRouter(lmsPlaybackClient, providers ?? []);
+    private readonly Providers.MediaPlaybackRouter playback = new(lmsPlaybackClient, providers ?? []);
 
     public async Task<QueueManagementOutcome> ManageAsync(
         string playerSelector,
@@ -63,15 +63,8 @@ public sealed class QueueManagementService(
             return NoUsableItems(references!.Count, preparedReferences.SkippedItems);
         }
 
-        var playersTask = lmsPlayerClient.GetPlayersAsync(cancellationToken);
-        var itemCountsTask = Task.WhenAll(preparedReferences.Items.Select(item =>
-            playback.GetPlayableItemCountAsync(
-                item.Value.Media,
-                cancellationToken)));
-        await Task.WhenAll(playersTask, itemCountsTask);
-
         var playerResolution = playerSelectorResolver.Resolve(
-            await playersTask,
+            await lmsPlayerClient.GetPlayersAsync(cancellationToken),
             playerSelector);
         if (playerResolution is PlayerSelectorRejected rejectedResolution)
         {
@@ -81,12 +74,13 @@ public sealed class QueueManagementService(
         var resolvedPlayer = ((PlayerSelectorResolved)playerResolution).Player;
 
         var skippedItems = preparedReferences.SkippedItems.ToList();
-        var itemCounts = await itemCountsTask;
+        var prepared = await playback.PrepareAsync(resolvedPlayer.Id,
+            preparedReferences.Items.Select(item => item.Value.Media).ToArray(), cancellationToken);
         var availableItems = new List<PlayableItem>(preparedReferences.Items.Count);
         for (var index = 0; index < preparedReferences.Items.Count; index++)
         {
             var item = preparedReferences.Items[index];
-            if (itemCounts[index] == 0)
+            if (prepared[index] is not { } playable)
             {
                 skippedItems.Add(SkippedItem(
                     item.Index,
@@ -97,8 +91,8 @@ public sealed class QueueManagementService(
 
             availableItems.Add(new PlayableItem(
                 item.Index,
-                item.Value,
-                itemCounts[index]));
+                item.Value with { Media = playable.Media },
+                playable.ItemCount));
         }
 
         if (availableItems.Count == 0)

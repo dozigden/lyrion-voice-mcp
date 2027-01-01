@@ -6,13 +6,16 @@ const artist = object({ name: string, browseRef: string });
 const album = object({ title: string, artist: ns, browseRef: string, playRef: string });
 const track = object({ title: string, artist: ns, album: ns, rating: nn, playRef: string });
 const playlist = object({ title: string, browseRef: string, playRef: string });
+const programme = object({ title: string, description: ns, browseRef: string });
+const episode = object({ title: string, broadcastDate: ns, playRef: string });
 const player = object({ id: string, name: string, poweredOn: boolean, mode: string, volume: nn, muted: nullable(boolean),
   nowPlaying: nullable(object({ title: string, artist: ns, album: ns, durationSeconds: nn, elapsedSeconds: nn })) });
 const outcomeFields = { requestedItemCount: number, completedItemCount: number,
   skippedItems: array(object({ index: number, reason: string, message: string })), stateRefreshError: ns };
 export const resultDecoders = {
   search: object({ guidance: string, exactArtistMatch: nullable(object({ name: string, discographyAlbumCount: nn, discographyBrowseRef: string })),
-    artists: array(artist), albums: array(album), topTracks: array(track), tracks: array(track), playlists: array(playlist), ...providerSearchFields }),
+    artists: array(artist), albums: array(album), topTracks: array(track), tracks: array(track), playlists: array(playlist),
+    programmes: array(programme), episodes: array(episode), ...providerSearchFields }),
   browse: object({ guidance: string, nextBrowseRef: ns, items: array(object({ kind: string, title: string, artist: ns, album: ns,
     browseRef: optional(string), playRef: optional(string), rating: optional(number) })) }),
   get_player_status: object({ players: array(player) }),

@@ -42,7 +42,7 @@ public static class McpPrompts
             """;
 
         public const string Name = """
-            Optional artist, album, track, playlist, subscribed programme, or live station
+            Optional artist, album, track, playlist, programme, episode, or live station
             name text, up to 500 characters and 20 words.
             Omit it or leave it blank for rating-, genre-, or year-filtered discovery; omit
             every input for broad varied track discovery.
@@ -103,7 +103,10 @@ public static class McpPrompts
 
         public static string ProviderResultGuidance(string providerDisplayName) => ForAgent($"""
             {providerDisplayName} catalogue matches.
-            Pass browseRef to browse to explore artists, albums or playlists.
+            Pass browseRef to browse to explore artists, albums, playlists or programmes.
+            Episodes follow provider order. Check the broadcast date when choosing a recent episode.
+            A name may refer to a person, place, topic or artist. Consider all results and
+            ask the user if their intended meaning is unclear.
             Pass playRef to play or manage_queue.
             """);
 
