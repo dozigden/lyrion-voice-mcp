@@ -3,7 +3,7 @@ ARG LVM_CHANNEL=development
 ARG LVM_BUILD=local
 ARG LVM_COMMIT=unknown
 
-FROM node:24.22.3-bookworm-slim@sha256:dc26ae92c9fb15cf6b1d63e20f0944b2efe0f115b20e00be48fb23fceb061c54 AS frontend-build
+FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc2016bc05602f07d688cf2c0202 AS frontend-build
 ARG LVM_VERSION
 WORKDIR /src/LyrionVoiceMcp.Web
 COPY LyrionVoiceMcp.Web/package.json LyrionVoiceMcp.Web/package-lock.json LyrionVoiceMcp.Web/.npmrc ./
@@ -12,7 +12,7 @@ COPY LyrionVoiceMcp.Web/ ./
 ENV VITE_LVM_VERSION=$LVM_VERSION
 RUN npm run build
 
-FROM mcr.microsoft.com/dotnet/sdk:10.0.404@sha256:bef136a371963aaa46ec97882845ef6f54dec15728bb4b128b1c2a400ffbc9b4 AS backend-build
+FROM mcr.microsoft.com/dotnet/sdk:10.0.405@sha256:20ea3ff66cb468380b277c332b64cf816a385e44179a11f43fbd9385de4b0f60 AS backend-build
 WORKDIR /src
 COPY Directory.Build.props global.json LyrionVoiceMcp.slnx ./
 COPY LyrionVoiceMcp.Abstractions/ LyrionVoiceMcp.Abstractions/
@@ -33,7 +33,7 @@ COPY LyrionVoiceMcp.Services.Tests/ LyrionVoiceMcp.Services.Tests/
 RUN dotnet restore LyrionVoiceMcp.Api/LyrionVoiceMcp.Api.csproj --locked-mode -maxcpucount:1 -nodeReuse:false
 RUN dotnet publish LyrionVoiceMcp.Api/LyrionVoiceMcp.Api.csproj --configuration Release --no-restore --output /app/publish -maxcpucount:1 -nodeReuse:false
 
-FROM mcr.microsoft.com/dotnet/aspnet:10.0.15@sha256:12b1135f5f8b3c0a214f2a680ff2033dff4f684f445d6c697d9524ceeb303586 AS runtime
+FROM mcr.microsoft.com/dotnet/aspnet:10.0.16@sha256:482bca7e7729e4a3231f67968b91a9ae167943e8d9f1c9b3e8f4ec0216c3afeb AS runtime
 ARG LVM_VERSION
 ARG LVM_CHANNEL
 ARG LVM_BUILD

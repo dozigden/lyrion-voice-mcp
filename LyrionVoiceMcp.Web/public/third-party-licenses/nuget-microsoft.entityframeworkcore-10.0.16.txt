@@ -1,5 +1,5 @@
-NuGet Package: Microsoft.Extensions.DependencyModel
-Version: 10.0.15
+NuGet Package: Microsoft.EntityFrameworkCore
+Version: 10.0.16
 Declared Licence Expression: MIT
 Copyright: © Microsoft Corporation. All rights reserved.
 
