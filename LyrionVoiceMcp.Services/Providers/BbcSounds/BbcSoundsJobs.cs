@@ -83,6 +83,7 @@ internal static class BbcSoundsServiceRegistration
         services.AddTransient<BbcStationStore>();
         services.AddTransient<IProviderCatalogueContributor, BbcSoundsCatalogueContributor>();
         services.AddTransient<IProviderSearchSource, BbcSoundsSearchSource>();
+        services.AddTransient<IExplicitSearchSource, BbcSoundsCatalogueSource>();
         services.AddTransient<IProviderBrowseSource, BbcSoundsBrowseSource>();
         services.AddTransient<IProviderPlaybackSource, BbcSoundsPlaybackSource>();
         services.AddTransient<IJobHandler, BbcSoundsRefreshJob>();

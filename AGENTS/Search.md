@@ -55,6 +55,6 @@ Read this before changing search contracts, ranking, observation capture, catalo
 
 ## Explicit provider searches
 
-A configured `bbc-sounds` search requires a name and accepts no music filters. It uses the live LMS plugin independently of local readiness and subscription membership. Preserve provider order, record correlations for each programme and episode, and retain the programme description or episode broadcast date for the public result.
+A configured `bbc-sounds` search requires a name and accepts no music filters. It uses the live LMS plugin independently of local readiness and subscription membership. Combine the live programme and episode results with up to five matches from the same station index as local search. An unavailable station index leaves the catalogue groups usable. Preserve provider order for programmes and episodes, keep station relevance order and record correlations for all three groups. Retain the programme description or episode broadcast date for the public result.
 
 Omitting the MCP search provider or setting it to `local` runs the same library search, including eligible BBC Sounds matches. An explicit Qobuz search requires a name and accepts no rating, genre or year constraints. It bypasses local index readiness, preserves Qobuz order within the existing result caps, and records its own source and candidate correlations. Qobuz track ratings are null, top tracks are empty and exactArtistMatch is null.

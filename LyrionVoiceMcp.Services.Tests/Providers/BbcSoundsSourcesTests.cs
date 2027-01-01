@@ -92,6 +92,40 @@ public sealed class BbcSoundsSourcesTests
     }
 
     [Fact]
+    public async Task ExplicitSearchShouldMakeLiveStationsPlayableWithoutBrowsing()
+    {
+        var references = new ReferenceCodecTestContext();
+        var client = new Client();
+        var source = new BbcSoundsCatalogueSource(new Catalogue(), new StationIndex { SearchResult = true });
+        var token = TestContext.Current.CancellationToken;
+        var matches = await source.SearchAsync("Fictional Radio", token);
+
+        Assert.Equal([MediaEntityKind.Programme, MediaEntityKind.Episode, MediaEntityKind.Station],
+            matches.Select(match => match.Identity.Kind));
+        var station = matches[2];
+        var handle = references.Search.Encode(new SearchResultReferenceValue(
+            Guid.NewGuid().ToString("N"), station.Identity, ProviderTarget: station.BrowseTarget,
+            ProviderMediaTarget: station.MediaTarget));
+        var play = new PlaybackService(client, client, new PlayerSelectorResolver(), references.Resolver,
+            NullSearchObservationStore.Instance, TimeProvider.System, NullLogger<PlaybackService>.Instance,
+            [new BbcSoundsPlaybackSource(client)]);
+
+        var result = Assert.IsType<PlaybackSucceeded>(await play.PlayAsync("Quiet Room", [handle], token));
+
+        Assert.Equal(1, result.CompletedItemCount);
+        Assert.Equal("Load:sounds://_LIVE_stationa", Assert.Single(client.Submissions));
+        Assert.IsType<BbcStationBrowseTarget>(references.Search.TryDecode(handle)!.ProviderTarget);
+    }
+
+    [Fact]
+    public async Task ExplicitSearchShouldKeepCatalogueMatchesWhenStationIndexIsUnavailable()
+    {
+        var source = new BbcSoundsCatalogueSource(new Catalogue(), new StationIndex { Available = false });
+        var results = await source.SearchAsync("Harbour", TestContext.Current.CancellationToken);
+        Assert.Equal([MediaEntityKind.Programme, MediaEntityKind.Episode], results.Select(match => match.Identity.Kind));
+    }
+
+    [Fact]
     public void StationSearchShouldReturnAnIndependentBrowsableAndPlayableCandidate()
     {
         var stations = new StationIndex { SearchResult = true };
@@ -135,10 +169,25 @@ public sealed class BbcSoundsSourcesTests
         public void Publish(BbcSubscriptions subscriptions) => throw new NotSupportedException();
         public IReadOnlyList<BbcShowMatch> Search(string name, CancellationToken token) { SearchCalls++; return []; }
     }
+    private sealed class Catalogue : IBbcSoundsCatalogueClient
+    {
+        public string ProviderId => BbcSoundsProvider.Id;
+        public string DisplayName => "BBC Sounds";
+        public Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken token) =>
+            Task.FromResult(ProviderConfigurationStatus.Configured);
+        public Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken token) =>
+            Task.FromResult<IReadOnlyList<ProviderSearchCandidate>>([
+                new(new MediaIdentity(MediaEntityKind.Programme, "show", ProviderId), "Paper Harbour", "provider_order",
+                    new BbcBrowseTarget("show", Query: name)),
+                new(new MediaIdentity(MediaEntityKind.Episode, "episode", ProviderId), "The Ferry", "provider_order",
+                    null, new BbcEpisodeTarget(null, "episode", "sounds://_version_episode", name))
+            ]);
+    }
+
     private sealed class StationIndex : IBbcStationIndex
     {
         public bool SearchResult { get; init; }
-        public bool Available => true;
+        public bool Available { get; init; } = true;
         public IReadOnlyList<BbcStation> Stations => [new("stationa", "Fictional Radio", "sounds://_LIVE_stationa")];
         public void Publish(BbcStations stations) => throw new NotSupportedException();
         public IReadOnlyList<BbcStationMatch> Search(string name, CancellationToken token) => SearchResult
@@ -183,6 +232,12 @@ public sealed class BbcSoundsSourcesTests
             Submissions.Add($"{command}:{target.AudioUrl}");
             return Task.CompletedTask;
         }
-        public Task SubmitAsync(string player, BbcAudioTarget target, ProviderPlaybackCommand command, CancellationToken token) => throw new NotSupportedException();
+        public Task SubmitAsync(string player, BbcAudioTarget target, ProviderPlaybackCommand command, CancellationToken token)
+        {
+            Assert.Equal("room", player);
+            Assert.Equal(BbcAudioKind.Station, target.Kind);
+            Submissions.Add($"{command}:{target.AudioUrl}");
+            return Task.CompletedTask;
+        }
     }
 }

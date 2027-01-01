@@ -8,7 +8,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace LyrionVoiceMcp.Lms.Providers.BbcSounds;
 
-internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJsonRpcClient rpc) : IBbcSoundsClient, IExplicitSearchSource
+internal sealed partial class BbcSoundsClient(BbcSoundsMenuClient menus, LmsJsonRpcClient rpc) : IBbcSoundsClient, IBbcSoundsCatalogueClient
 {
     private readonly LmsProviderQueue queue = new(rpc, "BBC Sounds", AudioIdentity);
 
@@ -411,7 +411,7 @@ internal static class BbcSoundsLmsRegistration
     {
         services.AddTransient<BbcSoundsMenuClient>();
         services.AddTransient<IBbcSoundsClient, BbcSoundsClient>();
-        services.AddTransient<IExplicitSearchSource, BbcSoundsClient>();
+        services.AddTransient<IBbcSoundsCatalogueClient, BbcSoundsClient>();
         return services;
     }
 }

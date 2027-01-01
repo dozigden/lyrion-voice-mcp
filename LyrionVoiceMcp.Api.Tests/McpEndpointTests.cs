@@ -576,11 +576,12 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
     }
 
     [Fact]
-    public async Task ExplicitSearchShouldReturnSharedProgrammeAndEpisodeGroups()
+    public async Task ExplicitSearchShouldReturnProgrammesEpisodesAndLiveStations()
     {
         var outcome = new SearchSucceeded([
             new("programme-fiction", MediaEntityKind.Programme, "Paper Harbour", null, null, ProviderId: "bbc-sounds"),
-            new("episode-fiction", MediaEntityKind.Episode, "The Ferry", null, null, ProviderId: "bbc-sounds", Detail: "12 May 2025")
+            new("episode-fiction", MediaEntityKind.Episode, "The Ferry", null, null, ProviderId: "bbc-sounds", Detail: "12 May 2025"),
+            new("station-fiction", MediaEntityKind.Station, "Fictional Radio", null, null, ProviderId: "bbc-sounds")
         ], [], ProviderDisplayName: "BBC Sounds");
         await using var server = factory.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
         {
@@ -598,7 +599,10 @@ public sealed class McpEndpointTests : IClassFixture<LyrionVoiceMcpApiFactory>
         Assert.Equal("episode-fiction", episode.GetProperty("playRef").GetString());
         Assert.Equal("12 May 2025", episode.GetProperty("broadcastDate").GetString());
         Assert.Empty(result.GetProperty("bbcSoundsSubscribed").EnumerateArray());
-        Assert.Empty(result.GetProperty("bbcSoundsStations").EnumerateArray());
+        var station = Assert.Single(result.GetProperty("bbcSoundsStations").EnumerateArray());
+        Assert.Equal("Fictional Radio", station.GetProperty("name").GetString());
+        Assert.Equal("station-fiction", station.GetProperty("playRef").GetString());
+        Assert.Equal("station-fiction", station.GetProperty("browseRef").GetString());
     }
 
     [Fact]

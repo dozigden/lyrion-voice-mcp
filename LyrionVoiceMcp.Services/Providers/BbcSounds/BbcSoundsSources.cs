@@ -17,21 +17,44 @@ internal sealed class BbcSoundsSearchSource(
             && criteria.RatingConstraint is null && string.IsNullOrWhiteSpace(criteria.Genre)
             && criteria.FromYear is null && criteria.ToYear is null;
         var showMatches = applicable ? subscriptionIndex.Search(criteria.Query!, cancellationToken) : [];
-        var stationMatches = applicable ? stationIndex.Search(criteria.Query!, cancellationToken) : [];
+        var stations = applicable ? BbcSoundsStationSearch.Match(stationIndex, criteria.Query!, cancellationToken) : [];
         var candidates = showMatches.Select(match => new ProviderSearchCandidate(
             new MediaIdentity(MediaEntityKind.Programme, match.Show.Id, BbcSoundsProvider.Id),
             match.Show.Title, match.Signal, new BbcBrowseTarget(match.Show.Id)))
-            .Concat(stationMatches.Select(match => new ProviderSearchCandidate(
-                new MediaIdentity(MediaEntityKind.Station, match.Station.Id, BbcSoundsProvider.Id),
-                match.Station.Name,
-                match.Signal,
-                new BbcStationBrowseTarget(match.Station.Id),
-                new BbcAudioTarget(BbcAudioKind.Station, match.Station.Id, match.Station.LiveAudioUrl))))
+            .Concat(stations)
             .ToArray();
         return new ProviderSearchResult(candidates, new LmsSearchRequestObservation(
             BbcSoundsProvider.Id, applicable ? "provider-indexes" : "not-applicable",
             LmsSearchRequestStatus.Completed, null, watch.ElapsedMilliseconds, candidates.Length));
     }
+}
+
+internal sealed class BbcSoundsCatalogueSource(
+    IBbcSoundsCatalogueClient client, IBbcStationIndex stationIndex) : IExplicitSearchSource
+{
+    public string ProviderId => client.ProviderId;
+    public string DisplayName => client.DisplayName;
+
+    public Task<ProviderConfigurationStatus> GetConfigurationStatusAsync(CancellationToken cancellationToken) =>
+        client.GetConfigurationStatusAsync(cancellationToken);
+
+    public async Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken cancellationToken)
+    {
+        var catalogue = await client.SearchAsync(name, cancellationToken);
+        return catalogue.Concat(BbcSoundsStationSearch.Match(stationIndex, name, cancellationToken)).ToArray();
+    }
+}
+
+internal static class BbcSoundsStationSearch
+{
+    public static IEnumerable<ProviderSearchCandidate> Match(
+        IBbcStationIndex index, string name, CancellationToken cancellationToken) =>
+        index.Search(name, cancellationToken).Select(match => new ProviderSearchCandidate(
+            new MediaIdentity(MediaEntityKind.Station, match.Station.Id, BbcSoundsProvider.Id),
+            match.Station.Name,
+            match.Signal,
+            new BbcStationBrowseTarget(match.Station.Id),
+            new BbcAudioTarget(BbcAudioKind.Station, match.Station.Id, match.Station.LiveAudioUrl)));
 }
 
 internal sealed class BbcSoundsBrowseSource(

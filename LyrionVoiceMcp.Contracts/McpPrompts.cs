@@ -104,7 +104,9 @@ public static class McpPrompts
         public static string ProviderResultGuidance(string providerDisplayName) => ForAgent($"""
             {providerDisplayName} catalogue matches.
             Pass browseRef to browse to explore artists, albums, playlists or programmes.
-            Episodes follow provider order. Check the broadcast date when choosing a recent episode.
+            For live radio, use the matching station’s playRef directly. Use its browseRef
+            to explore the station menu. Episodes follow provider order. Check the broadcast
+            date when choosing a recent episode.
             A name may refer to a person, place, topic or artist. Consider all results and
             ask the user if their intended meaning is unclear.
             Pass playRef to play or manage_queue.

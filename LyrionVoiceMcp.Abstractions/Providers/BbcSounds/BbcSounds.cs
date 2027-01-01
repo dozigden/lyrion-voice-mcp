@@ -61,6 +61,11 @@ public sealed record BbcStationMenuItem(
     BbcStationMenuTarget? BrowseTarget = null,
     BbcAudioTarget? MediaTarget = null);
 
+public interface IBbcSoundsCatalogueClient : IOnlineProvider
+{
+    Task<IReadOnlyList<ProviderSearchCandidate>> SearchAsync(string name, CancellationToken cancellationToken);
+}
+
 public interface IBbcSoundsClient
 {
     Task<BbcSubscriptions> ReadSubscriptionsAsync(CancellationToken cancellationToken);
